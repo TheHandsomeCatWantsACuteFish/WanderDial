@@ -7,7 +7,7 @@
 
 [简体中文](README.md)　|　**English**　·　[Official website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)　·　[Latest release](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[Report a problem](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
 
-WanderDial (世界之声) is a free internet radio player for **Android, Windows, Chrome, and Edge** with over 55,000 stations worldwide. Catch local traffic reports on your commute, tune in to FIP from France while you work, or fall asleep to Jazz24. There are no ads or accounts. The interface is available in **English and Simplified Chinese**.
+WanderDial (pronounced “Wander Dial”) is a free internet radio player for **Android, Windows, Chrome, and Edge** with over 55,000 stations worldwide. Catch local traffic reports on your commute, tune in to FIP from France while you work, or fall asleep to Jazz24. There are no ads or accounts. The interface is available in **English and Simplified Chinese**.
 
 All three clients share a station catalog. WanderDial groups multiple streams for the same station into one entry and **automatically tries another stream if a connection fails**. You can browse and search offline. Live audio requires an internet connection.
 

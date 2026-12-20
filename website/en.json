@@ -70,6 +70,10 @@
     [
       "Can I add my own stations?",
       "Select ＋ and enter an HTTP or HTTPS stream URL, or import a UTF-8 M3U playlist. Custom stations stay on your device."
+    ],
+    [
+      "How do you pronounce WanderDial?",
+      "Say “Wander Dial” as two words. The name comes from the idea that you can turn a radio dial and wander the world through local stations. The Chinese name is 世界之声."
     ]
   ],
   "offline_q": "How can I update if GitHub is unreachable?",

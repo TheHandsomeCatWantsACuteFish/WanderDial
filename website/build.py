@@ -76,7 +76,8 @@ def render(lang, version, files, checksums):
                        f'width="{width}" height="{height}" loading="lazy" decoding="async"></figure>')
     structured = {
         "@context": "https://schema.org", "@type": "SoftwareApplication",
-        "name": "世界之声" if zh else "WanderDial", "alternateName": "WanderDial" if zh else "世界之声",
+        "name": "世界之声" if zh else "WanderDial",
+        "alternateName": ["WanderDial" if zh else "世界之声", "Wander Dial"],
         "url": BASE + path, "inLanguage": ["zh-CN","en"], "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Android, Windows, Chrome, Edge", "softwareVersion": version,
         "description": strings["description"], "image": BASE + "assets/logo.svg",

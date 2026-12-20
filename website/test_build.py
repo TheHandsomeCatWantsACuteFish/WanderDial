@@ -44,6 +44,10 @@ class SiteTest(unittest.TestCase):
                 page = (build.OUT / path / "index.html").read_text(encoding="utf-8")
                 self.assertIn(f'rel="canonical" href="{build.BASE}{path}"', page)
                 self.assertIn('"softwareVersion": "9.8.7"', page)
+                schema = json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
+                self.assertEqual(set([schema["name"], *schema["alternateName"]]),
+                                 {"世界之声", "WanderDial", "Wander Dial"})
+                self.assertIn("Wander Dial", page.split("<body>")[1])
                 for asset in self.release["assets"]:
                     self.assertEqual(page.count(f'href="{self.prefix}{asset["name"]}"'), 1)
 
