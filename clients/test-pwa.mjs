@@ -62,16 +62,18 @@ async function test(engine) {
       state.station.sources[state.line][1],!!navigator.serviceWorker,document.documentElement.lang])
     console.log(name,info)
     assert.ok(info[0]>30000 && info[1]>=info[0])
-    assert.equal(info[3],'MP3')
+    assert.ok(await page.evaluate(()=>state.station.sources.some(r=>r[1]==='MP3') &&
+      state.station.sources.every(r=>r[0].startsWith('https://')) && state.station.sources.length>1))
     assert.equal(info[5],'zh-CN')
     if (process.env.LIVE_RADIO && name==='chromium') {
       page.on('response',r=>{
         if (r.url().startsWith('https:')) console.log(new URL(r.url()).hostname,r.status())
       })
+      const start=Date.now()
       await page.click('#play')
       await page.waitForFunction(()=>state.status==='live')
       await page.waitForFunction(()=>read('recent',[]).length && state.status==='live')
-      console.log('Live station',await page.evaluate(()=>[state.station.name,state.station.sources[state.line][1]]))
+      console.log('Live station',await page.evaluate(()=>[state.station.name,state.station.sources[state.line][1],state.line+1]), Date.now()-start,'ms')
       await page.click('#play')
       await page.click('#settings')
       for(const route of ['github','cdn']) {

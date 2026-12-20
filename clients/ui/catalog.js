@@ -146,9 +146,8 @@ async function unpack(bytes, manifest) {
       if (webPlayer) {
         const secure = routes.filter(([url]) => /^https:\/\//i.test(url))
         if (!secure.length) continue
-        // Direct MP3 plays without a cross-origin HLS fetch. Preserve order within each group.
-        secure.sort((a,b) => Number(b[1] === 'MP3') - Number(a[1] === 'MP3'))
-        usable = JSON.stringify(secure)
+        // Preserve the catalog's tested route order, including preferred HLS streams.
+        if (secure.length !== routes.length) usable = JSON.stringify(secure)
       }
       if (!names.has(code)) names.set(code, country(code))
       const item = {name, code, area, genre, keywords: searchLabels({name,genre,area,code}) + ' ' + keywords, sources:usable}
