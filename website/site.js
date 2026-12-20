@@ -21,12 +21,13 @@ const gallery = document.querySelector('.gallery')
 const shots = tabs.map(tab => document.querySelector(tab.hash))
 gallery.classList.add('ready')
 gallery.querySelector('.tabs').setAttribute('role','tablist')
-function select(index) {
+function select(index, updateLink = true) {
   tabs.forEach((tab,i) => {
     tab.setAttribute('aria-selected',String(i === index))
     tab.tabIndex = i === index ? 0 : -1
     shots[i].hidden = i !== index
   })
+  if (updateLink) history.replaceState(history.state, '', tabs[index].hash)
 }
 tabs.forEach((tab,index) => {
   tab.setAttribute('role','tab')
@@ -48,9 +49,10 @@ tabs.forEach((tab,index) => {
   })
 })
 const initial = tabs.findIndex(tab => tab.hash === location.hash)
-select(initial < 0 ? (matchMedia('(max-width: 600px)').matches ? 1 : 0) : initial)
+select(initial < 0 ? (matchMedia('(max-width: 600px)').matches ? 1 : 0) : initial, false)
 document.querySelectorAll('.lang,footer [lang]').forEach(link => {
   link.addEventListener('click', () => {
-    if (['#downloads','#iphone','#preview','#faq'].includes(location.hash)) link.hash = location.hash
+    if (['#downloads','#iphone','#preview','#faq'].includes(location.hash) || tabs.some(tab => tab.hash === location.hash))
+      link.hash = location.hash
   })
 })

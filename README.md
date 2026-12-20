@@ -12,9 +12,11 @@ Turn the dial. Wander the world.
 各端共用一份电台目录。**同一个电台的多条播放地址会合并为备用线路**，连接失败时播放器自动尝试下一条。目录可离线搜索，收听直播需要联网。
 
 <p align="center">
-  <img src="docs/home.png" width="17%" alt="Android 版的发现电台页面">
-  <img src="docs/windows.png" width="53%" alt="Windows 版正在播放 Jazz24，下面是电台列表">
-  <img src="docs/extension.png" width="26%" alt="浏览器扩展正在收听 Jazz24">
+  <img src="docs/home.png" width="14%" alt="Android 版的发现电台页面">
+  <img src="docs/windows.png" width="44%" alt="Windows 版正在播放 Jazz24，下面是电台列表">
+  <img src="docs/extension.png" width="22%" alt="浏览器扩展正在收听 Jazz24">
+  <img src="docs/pwa.png" width="14.5%" alt="手机网页版（PWA）正在播放 Jazz24，下方是可选的电台">
+  <br><sub>Android · Windows · Chrome / Edge · 网页版（PWA）</sub>
 </p>
 
 ## [在线收听 · 网页版（PWA）](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)

@@ -52,7 +52,8 @@
   "alts": [
     "WanderDial for Windows with search and the station list",
     "WanderDial home screen and player controls on Android",
-    "WanderDial browser extension playing Jazz24"
+    "WanderDial browser extension playing Jazz24",
+    "WanderDial mobile web app (PWA) playing Jazz24 above the station list"
   ],
   "feedback": "Report an issue on GitHub",
   "questions": [

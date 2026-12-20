@@ -12,9 +12,11 @@ WanderDial (pronounced “Wander Dial”) is a free internet radio player with o
 All clients share a station catalog. WanderDial groups multiple streams for the same station into one entry and **automatically tries another stream if a connection fails**. You can browse and search offline. Live audio requires an internet connection.
 
 <p align="center">
-  <img src="docs/home-en.png" width="17%" alt="Discover stations on Android">
-  <img src="docs/windows-en.png" width="53%" alt="Windows player tuned to Jazz24">
-  <img src="docs/extension-en.png" width="26%" alt="Browser extension playing Jazz24">
+  <img src="docs/home-en.png" width="14%" alt="Discover stations on Android">
+  <img src="docs/windows-en.png" width="44%" alt="Windows player tuned to Jazz24">
+  <img src="docs/extension-en.png" width="22%" alt="Browser extension playing Jazz24">
+  <img src="docs/pwa-en.png" width="14.5%" alt="Mobile web app (PWA) playing Jazz24 above the station list">
+  <br><sub>Android · Windows · Chrome / Edge · Web app (PWA)</sub>
 </p>
 
 ## [Listen in your browser · Web app (PWA)](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)

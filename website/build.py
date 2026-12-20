@@ -14,7 +14,8 @@ OUT = ROOT / "build/site"
 REPO = "https://github.com/TheHandsomeCatWantsACuteFish/WanderDial"
 BASE = "https://thehandsomecatwantsacutefish.github.io/WanderDial/"
 OFFLINE = REPO + "/releases/download/catalog-v1/WanderDial-stations.airdial"
-IMAGES = {"windows": (1080, 739), "home": (1179, 2556), "extension": (420, 574)}
+IMAGES = {"windows": (1080, 739), "home": (1179, 2556), "extension": (420, 574),
+          "pwa": (1179, 2466)}
 PLATFORMS = ("Android", "Windows", "Chrome / Edge")
 
 

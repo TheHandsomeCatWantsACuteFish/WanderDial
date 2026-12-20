@@ -107,13 +107,15 @@ details[open] summary:after{transform:rotate(225deg);margin-top:4px}
 .aside h3{font-size:18px;margin-bottom:5px}
 .aside li p{font-size:15px;line-height:1.65}
 .tabs{display:flex;gap:6px;justify-content:center;margin-bottom:23px}
-.tabs a{padding:10px 17px;border-radius:30px;font-size:15px;font-weight:600}
+.tabs a{padding:10px 17px;border-radius:30px;font-size:15px;font-weight:600;white-space:nowrap}
 .tabs a[aria-selected=true]{color:white;background:var(--ink)}
 .shots{display:grid;align-items:center;gap:28px}
 .gallery.ready .shots{height:clamp(400px,37vw,530px)}
-.screen{display:flex;justify-content:center;min-height:0;height:100%}
+.screen{display:flex;justify-content:center;min-height:0;height:100%;scroll-margin-top:62px}
 .screen img{align-self:center;max-height:100%;width:auto;height:auto;box-shadow:0 17px 40px -12px #103d3d3d;border:1px solid #1a38331f;border-radius:14px}
-.home img{border:6px solid #132c2a;border-radius:30px}
+.screen:focus-visible{outline:none}
+.screen:focus-visible img{outline:2px solid var(--rust);outline-offset:4px}
+.home img,.pwa img{border:6px solid #132c2a;border-radius:30px}
 .gallery:not(.ready) .screen img{max-height:500px}
 .faq{padding-block:88px 94px;display:grid;grid-template-columns:1fr 2fr;gap:40px}
 .faq a{display:inline-flex;align-items:center;gap:6px;text-decoration:underline;text-underline-offset:4px}

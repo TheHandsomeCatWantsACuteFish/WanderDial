@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import struct
 import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree
@@ -55,6 +56,17 @@ class SiteTest(unittest.TestCase):
                 self.assertIn('"softwareVersion": "9.8.7"', page)
                 schema = json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
                 self.assertEqual(schema["installUrl"], build.BASE + "play/")
+                self.assertIn('href="#panel-pwa"', page)
+                self.assertEqual(page.count('href="#panel-'), len(build.IMAGES))
+                prefix = "../" if path else "./"
+                for name, (width, height) in build.IMAGES.items():
+                    image = f"assets/{name}{'-en' if path else ''}.png"
+                    self.assertIn(f'href="#panel-{name}" id="show-{name}"', page)
+                    self.assertIn(f'id="panel-{name}" aria-labelledby="show-{name}"', page)
+                    self.assertIn(f'src="{prefix}{image}"', page)
+                    self.assertIn(build.BASE + image, schema["screenshot"])
+                    with (build.OUT / image).open("rb") as png:
+                        self.assertEqual(struct.unpack(">II", png.read(24)[16:]), (width, height))
                 self.assertEqual(set([schema["name"], *schema["alternateName"]]),
                                  {"世界之声", "WanderDial", "Wander Dial"})
                 self.assertIn("Wander Dial", page.split("<body>")[1])

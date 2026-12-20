@@ -96,6 +96,7 @@ summary{cursor:pointer}
   .filters{margin:0 0 5px;gap:7px}
   .filters select,#genres button{font-size:14px;border-radius:20px;height:37px;padding:0 13px}
   .filters select{padding:0 6px 0 10px;max-width:106px;background-color:var(--tint);border-color:transparent;font-size:16px}
+  html:lang(en) #region{max-width:8.25em}
   #genres{gap:6px;min-width:0}
   #genres button:not(.selected){background:var(--tint)}
   #list{margin-inline:-5px;padding-inline:5px}
