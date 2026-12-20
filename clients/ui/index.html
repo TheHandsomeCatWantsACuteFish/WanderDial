@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'none'; base-uri 'none'; img-src 'self' data:">
 <title>世界之声 · WanderDial</title><link rel="icon" href="48.png"><link rel="stylesheet" href="style.css">
+<!--web-head-->
 </head>
 <body>
 <aside>
@@ -16,6 +17,7 @@
     <button data-view="custom" data-icon="radio">自建电台</button>
   </nav>
   <div class="tools">
+    <!--web-tools-->
     <button id="add" data-icon="plus" title="添加电台"><span>添加电台</span></button>
     <button id="settings" data-icon="settings" title="设置与更新"><span>设置与更新</span></button>
     <button id="expand" data-icon="expand" title="打开大窗口" hidden></button>
@@ -64,6 +66,7 @@
   <div class="heading"><h3></h3><button id="close" data-icon="close" title="关闭"></button></div>
   <div id="options" hidden></div>
   <div id="preferences" hidden>
+    <!--web-settings-->
     <label class="language">界面语言 · Language
       <select id="language">
         <option value="system">跟随系统</option>
@@ -120,4 +123,5 @@
 <div id="toast" role="status" hidden></div>
 <script src="language.js"></script><script src="sql-wasm.js"></script><script src="sha256.min.js"></script>
 <script src="catalog.js"></script><!--audio--><script src="app.js"></script>
+<!--web-scripts-->
 </body></html>

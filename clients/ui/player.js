@@ -1,22 +1,27 @@
 (() => {
-  const desktop = !!window.chrome?.webview
-  if (!desktop && location.pathname !== '/audio.html') return
+  const web = !!window.document?.documentElement?.hasAttribute('data-pwa')
+  const desktop = !web && !!window.chrome?.webview
+  if (!desktop && !web && location.pathname !== '/audio.html') return
   const state = {status: 'idle', station: null, line: 0, until: 0, volume: 0.7}
   const STALL_MS = 5000
-  let audio, hls, watch, stable, sleep, attempts = 0
+  let audio, hls, watch, stable, sleep, attempts = 0, generation = 0
+  // Safari grants playback to a specific element. Keep it when changing sources.
+  const shared = web ? new Audio() : null
   function send(status) {
     state.status = status
     state.switching = status === 'loading' && attempts > 0
-    if (desktop) window.dispatchEvent(new CustomEvent('tuned', {detail: {...state}}))
+    if (desktop || web) window.dispatchEvent(new CustomEvent('tuned', {detail: {...state}}))
     else chrome.runtime.sendMessage({to: 'ui', state, attempts, stallMs: STALL_MS}).catch(() => {})
     if (navigator.mediaSession) navigator.mediaSession.playbackState = status === 'live' ? 'playing' : 'paused'
   }
   function clearStream() {
+    generation++
     clearTimeout(watch)
     clearTimeout(stable)
     if (!audio) return
     const old = audio
     audio = null
+    if (web) old.onerror = old.onended = old.onplaying = old.ontimeupdate = old.onwaiting = old.onpause = null
     hls?.destroy()
     hls = null
     old.pause()
@@ -69,11 +74,14 @@
     clearStream()
     const {station, line} = state
     const [url, format] = station.sources[line]
-    const a = audio = new Audio()
+    const a = audio = shared || new Audio()
+    const token = generation
+    const current = () => token === generation && audio === a
+    if (web) a.muted = !state.volume
     a.volume = state.volume
     send('loading')
     function fail(stalled = false) {
-      if (audio === a) nextStream(stalled)
+      if (current()) nextStream(stalled)
     }
     // Track actual progress, not network events. A stalled stream may still
     // send manifest updates or repeated waiting/playing events.
@@ -81,57 +89,67 @@
     let position = a.currentTime
     let started = false
     function progress() {
-      if (audio !== a || !started || a.seeking || a.currentTime === position) return
+      if (!current() || !started || a.seeking || a.currentTime === position) return
       position = a.currentTime
       progressAt = performance.now()
     }
     function checkProgress() {
-      if (audio !== a) return
+      if (!current()) return
       progress()
       const remaining = STALL_MS - (performance.now() - progressAt)
       if (remaining <= 0) fail(true)
       else watch = setTimeout(checkProgress, remaining)
     }
     function start() {
-      if (audio === a) a.play().catch(() => fail())
+      if (current()) a.play().catch(error => {
+        if (!current()) return
+        if (web && error.name === 'NotAllowedError') return stop('blocked')
+        fail()
+      })
     }
     a.onplaying = () => {
-      if (audio !== a) return
+      if (!current()) return
       started = true
       progress()
       send('live')
       // Re-enable the full fallback cycle only once playback has been stable.
       clearTimeout(stable)
-      stable = setTimeout(() => { if (audio === a) attempts = 0 }, 30000)
+      stable = setTimeout(() => { if (current()) attempts = 0 }, 30000)
+    }
+    if (web) a.onpause = () => {
+      if (current() && started && a.paused && !a.ended && !a.error) stop()
     }
     a.onerror = a.onended = () => fail()
     a.ontimeupdate = progress
     a.onwaiting = () => {
-      if (audio !== a) return
+      if (!current()) return
       progress()
       clearTimeout(stable)
       if (state.status !== 'loading') send('loading')
     }
     watch = setTimeout(checkProgress, STALL_MS)
-    if (navigator.mediaSession) {
-      navigator.mediaSession.metadata = new MediaMetadata({title: station.name, artist: 'WanderDial',
-        artwork: [{src: new URL('128.png', location.href).href, sizes: '128x128', type: 'image/png'}]})
-      navigator.mediaSession.setActionHandler('pause', () => stop())
-      navigator.mediaSession.setActionHandler('play', () => {
-        if (state.status === 'failed') state.line = 0
-        state.failureId = null
-        attempts = 0
-        tune()
-      })
+    if (navigator.mediaSession && typeof MediaMetadata !== 'undefined') {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({title: station.name, artist: 'WanderDial',
+          artwork: [{src: new URL('128.png', location.href).href, sizes: '128x128', type: 'image/png'}]})
+        navigator.mediaSession.setActionHandler('pause', () => stop())
+        navigator.mediaSession.setActionHandler('play', () => {
+          if (state.status === 'failed') state.line = 0
+          state.failureId = null
+          attempts = 0
+          tune()
+        })
+      } catch { /* Playback is still available without system controls. */ }
     }
     if (!/^https?:\/\//i.test(url)) return fail()
-    if (format === 'HLS' && Hls.isSupported()) {
+    if (format === 'HLS' && !(web && a.canPlayType('application/vnd.apple.mpegurl')) && Hls.isSupported()) {
       hls = new Hls({enableWorker: false, maxBufferLength: 20, backBufferLength: 0,
         ...(desktop ? {loader: WindowsLoader} : {})})
       hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal) fail() })
-      hls.on(Hls.Events.MANIFEST_PARSED, start)
+      if (!web) hls.on(Hls.Events.MANIFEST_PARSED, start)
       hls.attachMedia(a)
       hls.loadSource(url)
+      if (web) start()
     } else {
       a.src = url
       start()
@@ -183,7 +201,10 @@
       case 'stop': stop(); break
       case 'volume':
         state.volume = c.volume
-        if (audio) audio.volume = c.volume
+        if (audio) {
+          if (web) audio.muted = !c.volume
+          audio.volume = c.volume
+        }
         break
       case 'sleep':
         setSleep(c.minutes ? Date.now() + c.minutes * 60000 : 0)
@@ -192,7 +213,10 @@
     }
     return {...state}
   }
-  if (desktop) window.radioCommand = command
+  if (web) document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.until && state.until <= Date.now()) stop()
+  })
+  if (desktop || web) window.radioCommand = command
   else chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id === chrome.runtime.id && msg.to === 'player') reply(command(msg.command))
   })

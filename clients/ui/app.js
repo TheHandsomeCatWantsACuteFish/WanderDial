@@ -39,7 +39,7 @@ for(let i=0; i<77; i++) {
   tick.setAttribute('stroke','#ffebc585')
   $('ticks').append(tick)
 }
-if (location.search === '?popup') {
+if (!webPlayer && location.search === '?popup') {
   document.body.classList.add('popup')
   $('expand').hidden = false
   $('expand').onclick = () => chrome.tabs.create({url:'index.html'})
@@ -76,7 +76,7 @@ function notice(text) {
 }
 function store(key, value) {
   try {
-    localStorage.setItem(key,key === pref ? value : JSON.stringify(value))
+    localStorage.setItem(storagePrefix + key,key === pref ? value : JSON.stringify(value))
     return true
   } catch {
     notice(tr('无法保存到本机，请检查可用空间。'))
@@ -96,17 +96,18 @@ function updateFailure() {
   }
   const count = state.station.sources.length
   $('failedStation').textContent = state.station.name
-  $('failureReason').textContent = count > 1
+  $('failureReason').textContent = webPlayer ? tr(navigator.onLine
+    ? '连接失败。电台可能暂时离线，或不支持浏览器播放。' : '请联网后再收听直播。') : count > 1
     ? tr('已尝试全部 {n} 条线路，仍无法连接。\n请检查网络或稍后重试。',count)
     : tr('重试后仍无法连接这个电台。\n请检查网络或稍后重试。')
   $('chooseStream').hidden = count === 1
   // The popup, the full player and a state refresh can observe the same failure.
-  if (document.hidden || (!desktop && !document.hasFocus()) ||
+  if (document.hidden || (!desktop && !webPlayer && !document.hasFocus()) ||
       $('panel').open || dialog.open || !state.failureId ||
-      shownFailure === state.failureId || localStorage.getItem('shownFailure') === String(state.failureId)) return
+      shownFailure === state.failureId || read('shownFailure',0) === state.failureId) return
   dialog.showModal()
   shownFailure = state.failureId
-  try { localStorage.setItem('shownFailure',String(shownFailure)) } catch { /* Storage may be full. */ }
+  try { localStorage.setItem(storagePrefix+'shownFailure',String(shownFailure)) } catch { /* Storage may be full. */ }
 }
 $('panel').addEventListener('close',updateFailure)
 // A visible extension in another browser window must not claim the foreground alert.
@@ -134,7 +135,7 @@ function reflect(s) {
   $('title').textContent = $('title').title = current.name
   $('subtitle').textContent = label(current) + '  ·  ' + tr(current.sources[s.line][1])
   const connecting = s.switching ? tr(current.sources.length > 1 ? '正在换源' : '正在重连') : tr('正在连接')
-  $('status').textContent = {idle:tr('准备收听'), loading:connecting, live:tr('正在直播'),failed:tr('连接失败，点击播放重试')}[s.status]
+  $('status').textContent = {idle:tr('准备收听'), loading:connecting, live:tr('正在直播'),blocked:tr('点击播放以继续'),failed:tr('连接失败，点击播放重试')}[s.status]
   $('deck').classList.toggle('live',s.status === 'live')
   const line = $('line')
   line.hidden = false
@@ -159,7 +160,7 @@ async function dispatch(type, extra={}) {
   const id = type === 'volume' ? null : ++requestId
   try {
     const command = {type,...extra}
-    const result = desktop ? window.radioCommand(command) : await chrome.runtime.sendMessage({to:'radio',command})
+    const result = desktop || webPlayer ? window.radioCommand(command) : await chrome.runtime.sendMessage({to:'radio',command})
     if (result?.error) throw Error(result.error)
     if (id !== requestId) return
     if (type === 'state' && !result?.station) {
@@ -168,13 +169,14 @@ async function dispatch(type, extra={}) {
     if (type === 'state' && result?.station) syncStation()
   } catch (e) { console.warn(e); notice(tr('播放器连接失败，请重新打开世界之声')) }
 }
-if (desktop) window.addEventListener('tuned',e => reflect(e.detail))
+if (desktop || webPlayer) window.addEventListener('tuned',e => reflect(e.detail))
 else chrome.runtime.onMessage.addListener(msg => { if (msg.to === 'ui') reflect(msg.state) })
 reflect(state)
 dispatch('state')
 let pendingSelection
 async function play(item, line) {
   if (!item) return
+  if (webPlayer && !navigator.onLine) return notice(tr('请联网后再收听直播。'))
   if (line === undefined && state.status === 'live' && !pendingSelection && same(item,state.station)) return
   if (state.status === 'failed') shownFailure = state.failureId
   const station = compact(item)
@@ -406,6 +408,7 @@ $('sleep').onclick = () => {
 $('add').onclick = () => panel(tr('添加电台'),'customForm')
 function custom(name, url) {
   const u = new URL(url)
+  if (webPlayer && u.protocol !== 'https:') throw Error(tr('网页版仅支持 HTTPS 链接'))
   if (!/^https?:$/.test(u.protocol) || u.username || u.password || !name.trim() || url.length>4096)
     throw Error(tr('仅支持 HTTP 和 HTTPS 直播地址'))
   return {name:name.trim().slice(0,100),code:'',area:'',genre:'',sources:[[u.href,/\.m3u8$/i.test(u.pathname) ? 'HLS':'音频',0]]}
@@ -421,7 +424,7 @@ function insert(entries) {
 $('customForm').onsubmit = e => {
   e.preventDefault()
   try {insert([custom($('customName').value, $('url').value)])}
-  catch {notice(tr('请检查名称和 HTTP(S) 直播地址'))}
+  catch {notice(tr(webPlayer ? '请输入有效的 HTTPS 直播地址' : '请检查名称和 HTTP(S) 直播地址'))}
 }
 $('choose').onclick = () => $('file').click()
 $('file').onchange = async e => {
@@ -449,7 +452,7 @@ $('file').onchange = async e => {
       if (entries.size>1000) return notice(tr('每次最多导入 1,000 个电台'))
     }
   }
-  if (!entries.size) return notice(tr('没有找到可用地址'))
+  if (!entries.size) return notice(tr(webPlayer ? '请输入有效的 HTTPS 直播地址' : '没有找到可用地址'))
   insert(entries.values())
 }
 function syncStation() {
@@ -534,6 +537,7 @@ function busy(value) {
 }
 async function check(manual, file) {
   if (!catalog || activeRoute) return
+  if (webPlayer && !manual && !navigator.onLine) return
   const elapsed = Date.now()-read('attempt',0)
   if (!manual && (!read('auto',true) || (elapsed >= 0 && elapsed < 86400000))) return
   busy(true)
@@ -578,17 +582,24 @@ document.addEventListener('visibilitychange',() => {
   if (!document.hidden) { dispatch('state'); check(false) }
 })
 window.addEventListener('storage', e => {
-  if (e.key === 'route') $('route').value = routeMode()
-  if (e.key === 'auto') $('auto').checked = read('auto',true)
-  if (e.key === 'favorites') { favoriteIds = favoriteKeys(); reflect(state); filter() }
-  if (e.key === 'volume') { volume = read('volume',0.7); displayVolume() }
-  if (view === 'recent' && e.key === 'recent') appendRecent(read('recent',[])[0])
-  if (view === 'custom' && e.key === 'custom') filter()
+  if (!e.key?.startsWith(storagePrefix)) return
+  const key = e.key.slice(storagePrefix.length)
+  if (key === 'route') $('route').value = routeMode()
+  if (key === 'auto') $('auto').checked = read('auto',true)
+  if (key === 'favorites') { favoriteIds = favoriteKeys(); reflect(state); filter() }
+  if (key === 'volume') { volume = read('volume',0.7); displayVolume() }
+  if (view === 'recent' && key === 'recent') appendRecent(read('recent',[])[0])
+  if (view === 'custom' && key === 'custom') filter()
 })
 loadCatalog().then(data => { install(data); check(false) }).catch(e => {
   console.error(e)
   $('count').textContent = tr('目录加载失败')
-  list.textContent = tr('请完整解压安装包后重试。')
+  list.textContent = tr(webPlayer ? '请联网后重新加载，或更新浏览器。' : '请完整解压安装包后重试。')
+  if (webPlayer) {
+    const retry = node('button','primary',tr('重新加载'))
+    retry.onclick = () => location.reload()
+    list.append(retry)
+  }
 })
 
 function changeLanguage() {
@@ -606,5 +617,5 @@ $('language').onchange = e => {
   store(pref,e.target.value)
   changeLanguage()
 }
-window.addEventListener('storage',e => { if (e.key === pref) changeLanguage() })
+window.addEventListener('storage',e => { if (e.key === storagePrefix + pref) changeLanguage() })
 window.addEventListener('languagechange',() => { if ($('language').value === 'system') changeLanguage() })

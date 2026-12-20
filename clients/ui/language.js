@@ -1,5 +1,23 @@
 // Source strings are the Chinese UI. Only static controls and explicit labels are translated.
+const webPlayer = document.documentElement.hasAttribute('data-pwa')
+const storagePrefix = webPlayer ? 'wanderdial:' : ''
 const english = Object.freeze({
+  "安装应用": "Install app",
+  "安装完成": "Installed",
+  "添加到主屏幕": "Add to Home Screen",
+  "在 iPhone 或 iPad 上，用 Safari 打开此页面，轻点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」后轻点「添加」。": "On iPhone or iPad, open this page in Safari. Tap Share → Add to Home Screen, turn on Open as Web App, then tap Add.",
+  "在 Chrome 或 Edge 中，打开浏览器菜单，选择「安装应用」或「添加到主屏幕」。": "In Chrome or Edge, open the browser menu and choose Install app or Add to Home screen.",
+  "安装后可从主屏幕直接打开。已缓存的电台目录可离线搜索，收听直播需要联网。": "Open the player from your Home Screen. You can search a cached catalog offline. Live radio needs an internet connection.",
+  "安装世界之声": "Install WanderDial",
+  "当前离线，仍可浏览已缓存的电台。": "Offline. You can still browse cached stations.",
+  "请联网后再收听直播。": "Connect to the internet to listen live.",
+  "点击播放以继续": "Press play to continue",
+  "网页版仅支持 HTTPS 播放源。部分电台会限制浏览器播放。": "The web player uses HTTPS streams only. Some stations restrict playback in browsers.",
+  "请输入有效的 HTTPS 直播地址": "Enter a valid HTTPS stream URL",
+  "请联网后重新加载，或更新浏览器。": "Reconnect and reload, or update your browser.",
+  "重新加载": "Reload",
+  "网页版仅支持 HTTPS 链接": "Only HTTPS links are supported on the web",
+  "连接失败。电台可能暂时离线，或不支持浏览器播放。": "Could not connect. The station may be offline or may block playback in browsers.",
   "世界之声 · WanderDial": "WanderDial",
   "世界之声": "WanderDial",
   "发现电台": "Discover",
@@ -190,7 +208,8 @@ for (const el of document.querySelectorAll('[title],[placeholder],[aria-label]')
   }
 }
 function localize() {
-  const mode = localStorage.getItem(pref) || 'system'
+  let mode = 'system'
+  try { mode = localStorage.getItem(storagePrefix + pref) || mode } catch { /* Private browsing. */ }
   englishUI = (mode === 'system' ? systemLanguage() : mode) !== 'zh'
   locale = englishUI ? 'en' : 'zh-CN'
   document.documentElement.lang = locale

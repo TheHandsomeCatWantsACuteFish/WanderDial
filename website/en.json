@@ -12,6 +12,8 @@
   "headline": "Turn the dial.<br>Wander the world<em>.</em>",
   "lead": "From hometown headlines to late-night jazz in Paris. 55,000+ stations. No sign-up. No in-app ads.",
   "free": "Download free",
+  "listen": "Listen now",
+  "web_tip": "On iPhone and iPad, open the player in Safari and tap Share → Add to Home Screen.",
   "stable": "Latest release",
   "download": "Download",
   "guide": "How to install",
@@ -48,12 +50,16 @@
       "All versions are free, with no account or in-app advertising. Individual stations may broadcast their own ads."
     ],
     [
+      "How do I listen on an iPhone?",
+      "Tap Listen now in Safari and pick a station. Use Share to add the player to your Home Screen. The web player lists stations with HTTPS streams. Some broadcasters restrict browser playback. Once the catalog is cached, you can search offline. Live streams need a connection."
+    ],
+    [
       "Can I listen offline?",
       "Live radio requires an internet connection. You can search the station catalog offline. Favorites and history stay on your device. Playback connects directly to the broadcaster."
     ],
     [
       "How do I switch stations with the keyboard?",
-      "In the Windows player or browser extension, use ← and → to change stations, Space to play or stop, M to mute or unmute, and Ctrl+K to search. Find the list under Settings → Keyboard shortcuts."
+      "In the Windows player, web player or browser extension, use ← and → to change stations, Space to play or stop, M to mute or unmute, and Ctrl+K to search. Find the list under Settings → Keyboard shortcuts."
     ],
     [
       "Will my stream change after a catalog update?",
@@ -61,7 +67,7 @@
     ],
     [
       "How do I update the station list?",
-      "On Android choose ＋ → Station updates. On Windows and in the extension, open Settings. Choose Update now or leave daily checks on. There’s no need to reinstall the app to update stations."
+      "On Android choose ＋ → Station updates. On Windows, in the extension or in the web player, open Settings. Choose Update now or leave daily checks on. There’s no need to reinstall the app to update stations."
     ],
     [
       "Why won’t a station play?",

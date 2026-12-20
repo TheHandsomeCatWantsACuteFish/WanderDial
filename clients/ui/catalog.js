@@ -1,10 +1,12 @@
 const repository = 'TheHandsomeCatWantsACuteFish/WanderDial'
 const channels = {
-  github: 'https://github.com/'+repository+'/releases/download/catalog-v1/',
+  // Release redirects don't support browser CORS. Use the same verified data branch as the mirror.
+  github: webPlayer ? 'https://raw.githubusercontent.com/'+repository+'/airdial-data/' :
+    'https://github.com/'+repository+'/releases/download/catalog-v1/',
   cdn: 'https://cdn.jsdelivr.net/gh/'+repository+'@airdial-data/'
 }
 const bundled = '99aabaf8a32c0660193580c35f89f8dd330a263cec5ad24a3a1bfc9f44e6c830'
-const desktop = !!window.chrome?.webview
+const desktop = !webPlayer && !!window.chrome?.webview
 const regionNames = Object.fromEntries(['en','zh-CN'].map(lang => [lang, new Intl.DisplayNames(lang,{type:'region'})]))
 // Region codes and CN subdivisions share labels but keep their original filter keys.
 const fixedRegions = new Map([
@@ -48,7 +50,7 @@ function validStation(s) {
 }
 function read(key, fallback) {
   let value
-  try { value = JSON.parse(localStorage.getItem(key)) } catch { return fallback }
+  try { value = JSON.parse(localStorage.getItem(storagePrefix + key)) } catch { return fallback }
   if (key === 'last') return validStation(value) ? value : fallback
   if (Array.isArray(fallback)) return Array.isArray(value) ? value.filter(validStation) : fallback
   if (key === 'volume' || key === 'priorVolume')
@@ -66,7 +68,7 @@ function compact({name, code, area, genre, sources}) {
 }
 const sql = initSqlJs()
 const database = new Promise((resolve, reject) => {
-  const op = indexedDB.open('airdial', 1)
+  const op = indexedDB.open(webPlayer ? 'wanderdial-web' : 'airdial', 1)
   op.onupgradeneeded = () => op.result.createObjectStore('catalog')
   op.onerror = () => reject(op.error)
   op.onsuccess = () => resolve(op.result)
@@ -122,7 +124,7 @@ async function unpack(bytes, manifest) {
   const decompressed = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const db = new (await sql).Database(await limited(decompressed, 128 * 1024 * 1024))
   const stations = [], lookup = new Map(), names = new Map()
-  let streams = 0, domestic = 0
+  let streams = 0, domestic = 0, total = 0
   try {
     if (db.exec('PRAGMA user_version')[0].values[0][0] !== 3) throw Error(tr('不支持此目录版本'))
     if (manifest !== builtIn && db.exec('PRAGMA quick_check')[0].values[0][0] !== 'ok')
@@ -133,26 +135,41 @@ async function unpack(bytes, manifest) {
       const routes = JSON.parse(sources)
       if (!name || typeof name !== 'string' || typeof code !== 'string' || !/^[A-Z]{2}$/.test(code) ||
           typeof area !== 'string' || typeof genre !== 'string' || typeof keywords !== 'string' ||
-          !validRoutes(routes,2048) || stations.length >= 150000)
+          !validRoutes(routes,2048) || total >= 150000)
         throw Error(tr('目录校验失败'))
+      total++
       streams += routes.length
       if (streams > 300000) throw Error(tr('目录校验失败'))
       if (code === 'CN') domestic++
+      // Keep full manifest counts for validation, but only offer HTTPS routes on the web.
+      let usable = sources
+      if (webPlayer) {
+        const secure = routes.filter(([url]) => /^https:\/\//i.test(url))
+        if (!secure.length) continue
+        // Direct MP3 plays without a cross-origin HLS fetch. Preserve order within each group.
+        secure.sort((a,b) => Number(b[1] === 'MP3') - Number(a[1] === 'MP3'))
+        usable = JSON.stringify(secure)
+      }
       if (!names.has(code)) names.set(code, country(code))
-      const item = {name, code, area, genre, keywords: searchLabels({name,genre,area,code}) + ' ' + keywords, sources}
+      const item = {name, code, area, genre, keywords: searchLabels({name,genre,area,code}) + ' ' + keywords, sources:usable}
       stations.push(item)
       lookup.set(stationId(item), item)
     }
     stmt.free()
-    if (domestic < 500 || stations.length < 30000 || (manifest !== builtIn &&
-        (stations.length !== manifest.stations || streams !== manifest.streams)))
+    if (domestic < 500 || total < 30000 || !stations.length || (manifest !== builtIn &&
+        (total !== manifest.stations || streams !== manifest.streams)))
       throw Error(tr('电台数量不符'))
     for (const [a,b,c,d] of db.exec("SELECT 'CN',old_name,'CN',current_name FROM cn_renames UNION ALL SELECT old_code,old_name,current_code,current_name FROM world_renames")[0]?.values || []) {
       const dest = lookup.get(c + ':' + d)
       if (dest && !lookup.has(a + ':' + b)) lookup.set(a + ':' + b, dest)
     }
   } finally { db.close() }
-  return {stations, lookup, names, manifest:{...manifest, schema:3, stations:stations.length, streams, bytes:bytes.length}}
+  if (webPlayer) {
+    // Start with a station offering direct MP3 playback as well as fallback routes.
+    const first = stations.findIndex(s => s.sources.includes('"MP3"') && JSON.parse(s.sources).length > 1)
+    if (first > 0) stations.unshift(stations.splice(first,1)[0])
+  }
+  return {stations, lookup, names, manifest:{...manifest, schema:3, stations:total, streams, bytes:bytes.length}}
 }
 async function loadCatalog() {
   try {

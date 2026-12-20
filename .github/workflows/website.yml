@@ -2,7 +2,7 @@ name: WanderDial website
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'docs/*.png', 'clients/logo.svg', '.github/workflows/website.yml']
+    paths: ['website/**', 'docs/*.png', 'clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/website.yml']
   # Releases created by the repository token don't normally trigger the release event.
   workflow_run:
     workflows: ['Publish signed Android and desktop packages']
@@ -38,6 +38,14 @@ jobs:
           persist-credentials: false
       - name: Test stable release selection and bilingual pages
         run: python3 -m unittest discover -s website
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Build installable web player
+        run: |
+          npm ci --prefix clients --ignore-scripts --no-fund --no-audit
+          node clients/test-streams.mjs
+          node clients/build-pwa.mjs
       - name: Read the latest stable release and verify all three packages
         env:
           GH_TOKEN: ${{ github.token }}

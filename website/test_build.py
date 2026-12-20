@@ -43,6 +43,7 @@ class SiteTest(unittest.TestCase):
             for path in ("", "en/"):
                 page = (build.OUT / path / "index.html").read_text(encoding="utf-8")
                 self.assertIn(f'rel="canonical" href="{build.BASE}{path}"', page)
+                self.assertIn('href="../play/"' if path else 'href="./play/"', page)
                 self.assertIn('"softwareVersion": "9.8.7"', page)
                 schema = json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
                 self.assertEqual(set([schema["name"], *schema["alternateName"]]),

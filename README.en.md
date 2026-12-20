@@ -5,17 +5,23 @@
 **Turn the dial. Wander the world.**<br>
 转动旋钮，漫游世界。
 
-[简体中文](README.md)　|　**English**　·　[Official website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)　·　[Latest release](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[Report a problem](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
+[简体中文](README.md)　|　**English**　·　[Official website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)　·　[Listen now](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)　·　[Latest release](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[Report a problem](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
 
 WanderDial (pronounced “Wander Dial”) is a free internet radio player for **Android, Windows, Chrome, and Edge** with over 55,000 stations worldwide. Catch local traffic reports on your commute, tune in to FIP from France while you work, or fall asleep to Jazz24. There are no ads or accounts. The interface is available in **English and Simplified Chinese**.
 
-All three clients share a station catalog. WanderDial groups multiple streams for the same station into one entry and **automatically tries another stream if a connection fails**. You can browse and search offline. Live audio requires an internet connection.
+All clients share a station catalog. WanderDial groups multiple streams for the same station into one entry and **automatically tries another stream if a connection fails**. You can browse and search offline. Live audio requires an internet connection.
 
 <p align="center">
   <img src="docs/home-en.png" width="17%" alt="Discover stations on Android">
   <img src="docs/windows-en.png" width="53%" alt="Windows player tuned to Jazz24">
   <img src="docs/extension-en.png" width="26%" alt="Browser extension playing Jazz24">
 </p>
+
+## [Listen in your browser](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
+
+Open the player and choose a station. On iPhone or iPad, open the player in Safari, tap **Share → Add to Home Screen**, turn on **Open as Web App** and tap **Add**. In Chrome or Edge, use the browser’s install menu.
+
+The web player lists stations with HTTPS streams. Some stations restrict browser access or use unsupported formats. After the first successful cache, you can search offline. Live radio requires an internet connection. Clearing site data removes local favorites and preferences. Background restrictions can affect lock screen playback and sleep timers.
 
 ## What’s new in 0.1.12
 
@@ -50,7 +56,7 @@ The Windows app requires .NET Framework 4.8 and the [WebView2 Runtime](https://d
 WanderDial follows your system language by default. The extension follows the browser’s display language. WanderDial uses Simplified Chinese for Chinese locales and English for all other locales.
 
 - **Android** — Tap **＋** → **Language · 界面语言**. You can also tap the app name in the upper left and select **Language**.
-- **Windows and the extension** — Open **Settings** (设置与更新) and use the language selector at the top.
+- **Windows, browser extension and web player** — Open **Settings** (设置与更新) and use the language selector at the top.
 
 Choose **System default**, **简体中文**, or **English**. Each client remembers its choice. Region names, genres, and controls change with the interface. Station names, custom names, favorites, and history stay intact. Upgrade the application itself to get this feature. For an unpacked extension, extract the new files over the original folder and reload it from the extensions page.
 
@@ -87,9 +93,9 @@ WanderDial builds its directory from the public [Radio Browser](https://www.radi
 
 [GitHub Actions](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/actions/workflows/catalog.yml) is scheduled to check existing streams and new candidates every Sunday at 19:37 UTC. The checks decode a short audio sample and, for HLS, verify that the live playlist advances. New streams must pass before they enter the catalog. One failed check moves an existing stream down the list. Removal requires repeated failures. See the [catalog maintenance guide in Chinese](docs/updates.md) for the safeguards.
 
-Starting with version 0.1.3, WanderDial checks for updates at most once every 24 hours when you open it or return to it. If the catalog has changed, the client downloads about 6 MB and verifies the new file before switching. If the update fails, the local catalog stays available. **Catalog updates do not require reinstalling WanderDial.** App upgrades still require a new download.
+Starting with version 0.1.3, WanderDial checks for updates at most once every 24 hours when you open it or return to it. If the catalog has changed, the client downloads about 6 MB and verifies the new file before switching. If the update fails, the local catalog stays available. **Catalog updates do not require reinstalling WanderDial.** Cached updates to the web player take effect after you close all open player tabs. Other clients require a new download for app upgrades.
 
-You can check manually, see the last check time, or turn off automatic updates on any platform. On Android, tap **＋** or **WanderDial** at the top, then choose **Station updates**. On Windows and in the extension, open **Settings**.
+You can check manually, see the last check time, or turn off automatic updates on any platform. On Android, tap **＋** or **WanderDial** at the top, then choose **Station updates**. On Windows, in the extension or in the web player, open **Settings**.
 
 **Station updates** (mirror and offline imports require 0.1.8 or later)
 
@@ -124,6 +130,12 @@ On Linux and macOS, replace `.\gradlew.bat` with `./gradlew`. Robolectric tests 
 
 - The debug build is `app/build/outputs/apk/debug/app-debug.apk`. Its package name ends in `.debug`.
 - The unsigned release is `app/build/outputs/apk/release/app-release-unsigned.apk`.
+
+### Web player (PWA)
+
+With Node.js 24, run `npm ci --prefix clients --ignore-scripts` and `node clients/build-pwa.mjs`. Serve `build/site/play/` from its own HTTPS subdirectory. The player checks the GitHub `airdial-data` branch or jsDelivr for catalog updates. Its service worker caches the player and bundled catalog only. Live streams are never cached.
+
+After building the website, run `npx playwright install chromium webkit` and `node test-pwa.mjs` from `clients` to check installation guidance, languages, fallback and offline startup.
 
 ### Windows and the extension
 

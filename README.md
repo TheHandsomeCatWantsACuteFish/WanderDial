@@ -5,17 +5,23 @@
 **转动旋钮，漫游世界。**<br>
 Turn the dial. Wander the world.
 
-**简体中文**　|　[English](README.en.md)　·　[官方网站](https://thehandsomecatwantsacutefish.github.io/WanderDial/)　·　[最新版本](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[反馈问题](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
+**简体中文**　|　[English](README.en.md)　·　[官方网站](https://thehandsomecatwantsacutefish.github.io/WanderDial/)　·　[在线收听](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)　·　[最新版本](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[反馈问题](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
 
 世界之声（英文名 WanderDial，读作「Wander Dial」）是一款免费的网络收音机，收录全球 55,000 多个广播电台，支持 **Android、Windows、Chrome 和 Edge**。你可以在通勤时听本地交通广播，工作时打开法国 FIP，或在睡前听一会儿 Jazz24。无需注册，没有广告。界面支持简体中文和英文。
 
-三个客户端共用一份电台目录。**同一个电台的多条播放地址会合并为备用线路**，连接失败时播放器自动尝试下一条。目录可离线搜索，收听直播需要联网。
+各端共用一份电台目录。**同一个电台的多条播放地址会合并为备用线路**，连接失败时播放器自动尝试下一条。目录可离线搜索，收听直播需要联网。
 
 <p align="center">
   <img src="docs/home.png" width="17%" alt="Android 版的发现电台页面">
   <img src="docs/windows.png" width="53%" alt="Windows 版正在播放 Jazz24，下面是电台列表">
   <img src="docs/extension.png" width="26%" alt="浏览器扩展正在收听 Jazz24">
 </p>
+
+## [在线收听 · 网页版](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
+
+用手机或电脑打开链接，点选电台即可收听。在 iPhone 或 iPad 上，用 Safari 打开播放器，轻点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」后轻点「添加」。Chrome 和 Edge 可以使用浏览器菜单中的安装选项。
+
+网页版只显示有 HTTPS 线路的电台。部分电台限制浏览器跨域访问，或使用当前浏览器不支持的格式。首次联网缓存完成后可离线查找电台，直播仍然需要联网。清除浏览器网站数据会清除本地收藏和设置。锁屏播放和睡眠定时受系统后台策略影响。
 
 ## 0.1.12 更新
 
@@ -50,7 +56,7 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 应用默认跟随系统语言。中文环境显示简体中文，其他语言环境显示英文。浏览器扩展以浏览器的界面语言为准。
 
 - **Android**　点右上角「＋」→「界面语言 · Language」，也可以点左上角应用名称进入「关于」后选择语言。
-- **Windows 和浏览器扩展**　打开「设置与更新 / Settings」，在顶部选择语言。
+- **Windows、浏览器扩展和网页版**　打开「设置与更新 / Settings」，在顶部选择语言。
 
 可以选择「跟随系统」「简体中文」或「English」。每个客户端会记住自己的选择。地区、类型和操作提示随界面切换，电台原名、自建名称、收藏和历史保持不变。旧版用户需要先升级应用，单独更新目录不会增加语言选项。扩展升级时请将文件解压到原文件夹，再到扩展管理页重新加载。
 
@@ -87,9 +93,9 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 
 [GitHub Actions](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/actions/workflows/catalog.yml) 计划在每周一北京时间 03:37 检查已有线路和新增候选。检测会尝试解码音频，对 HLS 直播还会检查分片是否更新。新线路通过检测后才会加入，已有线路一次失败会先降低优先级，连续多轮失败后才考虑移除。详见[检测与发布规则](docs/updates.md)。
 
-从 0.1.3 起，应用在启动或回到前台时自动检查目录更新，每 24 小时最多一次。目录有变化时，客户端会下载约 6 MB 的文件，校验通过后再切换。更新失败时仍可使用本机目录。**更新电台列表无需重新安装应用**，升级应用本身仍需下载新版本。
+从 0.1.3 起，应用在启动或回到前台时自动检查目录更新，每 24 小时最多一次。目录有变化时，客户端会下载约 6 MB 的文件，校验通过后再切换。更新失败时仍可使用本机目录。**更新电台列表无需重新安装应用**，网页版会在旧页面全部关闭后启用已缓存的新版本。其他客户端升级仍需下载新版安装包。
 
-各端都可以手动检查、查看上次检查时间或关闭自动更新。Android 用户点右上角「＋」或左上角「世界之声」，选择「播放源更新」。在 Windows 和浏览器扩展中，打开「设置与更新」即可。
+各端都可以手动检查、查看上次检查时间或关闭自动更新。Android 用户点右上角「＋」或左上角「世界之声」，选择「播放源更新」。在 Windows、浏览器扩展和网页版中，打开「设置与更新」即可。
 
 **播放源更新**（0.1.8 起支持镜像和离线包）
 
@@ -124,6 +130,12 @@ Linux 和 macOS 将命令开头换成 `./gradlew`。Robolectric 测试覆盖检�
 
 - 调试版位于 `app/build/outputs/apk/debug/app-debug.apk`，包名带 `.debug` 后缀。
 - 待签名的发布包位于 `app/build/outputs/apk/release/app-release-unsigned.apk`。
+
+### 网页版（PWA）
+
+使用 Node.js 24，运行 `npm ci --prefix clients --ignore-scripts` 和 `node clients/build-pwa.mjs`，将 `build/site/play/` 部署到 HTTPS 网站的独立子目录。浏览器端从 GitHub 的 `airdial-data` 分支或 jsDelivr 读取目录。服务工作线程只缓存播放器和内置目录，不缓存直播。
+
+官网构建完成后，在 `clients` 目录运行 `npx playwright install chromium webkit` 和 `node test-pwa.mjs`，检查主屏幕入口、语言切换、换源和离线启动。
 
 ### Windows 与扩展
 
