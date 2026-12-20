@@ -43,9 +43,18 @@ class SiteTest(unittest.TestCase):
             for path in ("", "en/"):
                 page = (build.OUT / path / "index.html").read_text(encoding="utf-8")
                 self.assertIn(f'rel="canonical" href="{build.BASE}{path}"', page)
-                self.assertIn('href="../play/"' if path else 'href="./play/"', page)
+                self.assertIn('href="#iphone"', page)
+                guide = page.split('id="iphone"', 1)[1].split('</section>', 1)[0]
+                self.assertIn('href="../play/"' if path else 'href="./play/"', guide)
+                self.assertEqual(guide.count('<li>'), 4)
+                for label in ('PWA', 'Safari', 'Add to Home Screen' if path else '添加到主屏幕',
+                              'Open as Web App' if path else '作为网页 App 打开',
+                              'Edit Actions' if path else '编辑操作'):
+                    self.assertIn(label, guide)
+                self.assertIn('https://support.apple.com/', guide)
                 self.assertIn('"softwareVersion": "9.8.7"', page)
                 schema = json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
+                self.assertEqual(schema["installUrl"], build.BASE + "play/")
                 self.assertEqual(set([schema["name"], *schema["alternateName"]]),
                                  {"世界之声", "WanderDial", "Wander Dial"})
                 self.assertIn("Wander Dial", page.split("<body>")[1])

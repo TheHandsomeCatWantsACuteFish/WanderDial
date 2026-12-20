@@ -1,6 +1,6 @@
 {
-  "title": "世界之声 WanderDial 官网｜免费全球网络收音机 · 安卓、Windows 与浏览器扩展下载",
-  "description": "世界之声 WanderDial 是一款免费的网络收音机，收录全球 55,000 多个电台。下载 Android、Windows 版或 Chrome 和 Edge 扩展，收听音乐、新闻与家乡广播。无广告，无需注册。",
+  "title": "世界之声 WanderDial 官网｜在线收听全球广播 · iPhone、安卓与电脑",
+  "description": "用世界之声 WanderDial 免费收听全球网络广播。打开网页版（PWA）即刻收听，按教程将播放器添加到 iPhone 主屏幕。也可下载 Android、Windows 版和 Chrome 或 Edge 扩展。无需注册，无应用内广告。",
   "brand": "世界之声",
   "other_name": "WanderDial",
   "switch": "English",
@@ -13,7 +13,18 @@
   "lead": "从家乡的早间新闻，到巴黎的深夜爵士。<br>全球 55,000 多个电台，无广告，免注册。",
   "free": "免费下载",
   "listen": "在线收听",
-  "web_tip": "iPhone 和 iPad 用户可用 Safari 打开网页版，轻点「分享」→「添加到主屏幕」。",
+  "iphone_link": "iPhone 添加到主屏幕教程",
+  "web_label": "网页版 · PWA",
+  "web_title": "在 iPhone 上收听",
+  "web_intro": "用手机或电脑打开播放器，点选电台就能听，无需下载安装包。网页版支持搜索、收藏、换源和睡眠定时。添加到主屏幕后，轻点 WanderDial 图标就能回到播放器。",
+  "web_open": "打开网页版播放器",
+  "iphone_title": "添加到 iPhone 主屏幕",
+  "step_open": "用 <strong>Safari 浏览器</strong>打开网页版播放器。看到电台列表后再继续。如果链接在微信等应用内打开，请先切换到 Safari。",
+  "step_share": "轻点<strong>共享</strong>。如果工具栏没有这个按钮，打开<strong>页面菜单</strong>，再选<strong>共享</strong>。",
+  "step_home": "选择<strong>添加到主屏幕</strong>。找不到时，点列表底部的<strong>编辑操作</strong>，把该选项加回来。",
+  "step_finish": "如有<strong>作为网页 App 打开</strong>选项，请开启。点<strong>添加</strong>，再从主屏幕打开 <strong>WanderDial</strong>，选台收听。",
+  "apple_guide": "查看 Apple 官方指南",
+  "apple_url": "https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios",
   "stable": "最新正式版",
   "download": "下载",
   "guide": "安装说明",
@@ -50,12 +61,16 @@
       "所有版本都可以免费收听，无需登录，也没有应用内广告。部分电台的直播节目可能包含广告。"
     ],
     [
-      "如何在 iPhone 上收听？",
-      "用 Safari 打开「在线收听」，点选电台即可播放。也可以通过「分享」将播放器添加到主屏幕。网页版只显示提供 HTTPS 线路的电台，部分电台可能限制浏览器播放。首次联网加载并缓存目录后可以离线搜索，直播仍需联网。"
+      "网页版和下载版有哪些区别？",
+      "网页版（PWA）可直接在浏览器中使用，也可以<a href=\"#iphone\">添加到 iPhone 主屏幕</a>。iPad 可使用 Safari 的共享菜单，电脑可使用 Chrome 或 Edge 的安装选项。网页版只列出提供 HTTPS 线路的电台，部分电台会限制浏览器播放，因此可选电台会少一些。"
+    ],
+    [
+      "iPhone 锁屏后还能听吗？",
+      "开始播放后，在支持的设备上可以通过锁定屏幕或控制中心暂停、继续收听。iOS 的后台限制可能影响持续播放和睡眠定时。如果收听中断，可回到播放器轻点播放。"
     ],
     [
       "能离线收听吗？",
-      "直播需要联网。电台目录可以离线搜索，收藏和收听记录保存在当前设备。收听时，设备直接连接电台的服务器。"
+      "直播需要联网，设备会直接连接电台的服务器。网页版首次联网缓存目录后，可离线搜索电台。收藏和收听记录保存在当前设备。"
     ],
     [
       "怎样用键盘切台？",
@@ -75,7 +90,7 @@
     ],
     [
       "可以添加自己的电台吗？",
-      "点击「＋」，输入 HTTP 或 HTTPS 直播地址，或导入 UTF-8 编码的 M3U 电台列表。自建电台只保存在本机。"
+      "点击「＋」，输入 HTTPS 直播地址，或导入 UTF-8 编码的 M3U 电台列表。网页版只支持 HTTPS，其他版本也支持 HTTP。自建电台只保存在本机。"
     ],
     [
       "WanderDial 这个名字怎么读？",

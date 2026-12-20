@@ -1,6 +1,6 @@
 {
-  "title": "WanderDial · Free Internet Radio for Android, Windows, Chrome and Edge",
-  "description": "Listen to 55,000+ stations worldwide with WanderDial (世界之声). Download the free internet radio player for Android, Windows, Chrome or Edge. No sign-up or in-app ads.",
+  "title": "WanderDial · Free Internet Radio on iPhone, Android and Desktop",
+  "description": "Listen to live radio in the WanderDial web app (PWA). Learn how to add it to your iPhone Home Screen or get WanderDial for Android, Windows, Chrome or Edge.",
   "brand": "WanderDial",
   "other_name": "世界之声",
   "switch": "简体中文",
@@ -13,7 +13,18 @@
   "lead": "From hometown headlines to late-night jazz in Paris. 55,000+ stations. No sign-up. No in-app ads.",
   "free": "Download free",
   "listen": "Listen now",
-  "web_tip": "On iPhone and iPad, open the player in Safari and tap Share → Add to Home Screen.",
+  "iphone_link": "Add to your iPhone Home Screen",
+  "web_label": "Web app · PWA",
+  "web_title": "Listen on iPhone",
+  "web_intro": "Open the player on your phone or computer and tap a station to listen. No download required. Search for stations, save favorites, switch streams or set a sleep timer. Add WanderDial to your Home Screen to open the player with one tap.",
+  "web_open": "Open web player",
+  "iphone_title": "Add to your iPhone Home Screen",
+  "step_open": "Open the web player in <strong>Safari</strong> and wait for the station list. If the link opens inside another app, switch to Safari first.",
+  "step_share": "Tap <strong>Share</strong>. If you don’t see it in the toolbar, open the <strong>Page Menu</strong> and choose <strong>Share</strong>.",
+  "step_home": "Scroll down and tap <strong>Add to Home Screen</strong>. If it’s missing, tap <strong>Edit Actions</strong> at the bottom of the list to add it.",
+  "step_finish": "Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>. Open <strong>WanderDial</strong> from your Home Screen and pick a station.",
+  "apple_guide": "Read Apple’s iPhone guide",
+  "apple_url": "https://support.apple.com/guide/iphone/iphea86e5236/ios",
   "stable": "Latest release",
   "download": "Download",
   "guide": "How to install",
@@ -50,12 +61,16 @@
       "All versions are free, with no account or in-app advertising. Individual stations may broadcast their own ads."
     ],
     [
-      "How do I listen on an iPhone?",
-      "Tap Listen now in Safari and pick a station. Use Share to add the player to your Home Screen. The web player lists stations with HTTPS streams. Some broadcasters restrict browser playback. Once the catalog is cached, you can search offline. Live streams need a connection."
+      "How does the web app differ from the downloads?",
+      "Use the web app (PWA) in your browser or <a href=\"#iphone\">add it to your iPhone Home Screen</a>. On iPad, use the Share menu in Safari. On desktop, look for the install option in Chrome or Edge. The web player lists fewer stations because it requires HTTPS streams. Some broadcasters also restrict browser playback."
+    ],
+    [
+      "Can I keep listening when I lock my iPhone?",
+      "Once a station is playing, supported devices let you pause and resume from the Lock Screen or Control Center. iOS can limit background playback and affect sleep timers. If audio stops, return to the player and tap Play."
     ],
     [
       "Can I listen offline?",
-      "Live radio requires an internet connection. You can search the station catalog offline. Favorites and history stay on your device. Playback connects directly to the broadcaster."
+      "Live radio requires an internet connection to the broadcaster. Once the web player caches the station catalog, you can search it offline. Favorites and history stay on your device."
     ],
     [
       "How do I switch stations with the keyboard?",
@@ -75,7 +90,7 @@
     ],
     [
       "Can I add my own stations?",
-      "Select ＋ and enter an HTTP or HTTPS stream URL, or import a UTF-8 M3U playlist. Custom stations stay on your device."
+      "Select ＋ and enter an HTTPS stream URL or import a UTF-8 M3U playlist. The web player requires HTTPS. Other versions also accept HTTP. Custom stations stay on your device."
     ],
     [
       "How do you pronounce WanderDial?",

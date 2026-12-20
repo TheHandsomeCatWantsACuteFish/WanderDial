@@ -55,6 +55,7 @@ $icon_defs
           <a class="button" href="${root}play/"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4q0-2 2-1l14 8q2 1 0 2L7 21q-2 1-2-1Z"/></svg>$listen</a>
           <a class="tour" href="#downloads"><svg aria-hidden="true"><use href="#get"/></svg>$free</a>
         </div>
+        <a class="iphone-link" href="#iphone"><svg aria-hidden="true"><use href="#phone"/></svg>$iphone_link <svg aria-hidden="true"><use href="#down"/></svg></a>
       </div>
       <div class="scene" aria-hidden="true"><img class="radio" alt="" width="680" height="550" src="${root}assets/radio.svg" fetchpriority="high"></div>
     </div>
@@ -65,8 +66,25 @@ $icon_defs
       <a class="release" href="$notes"><span class="dot"></span>$stable v$version <svg aria-hidden="true"><use href="#out"/></svg></a>
     </div>
     <div class="cards">$cards</div>
-    <p class="web-player"><a href="${root}play/">$listen</a><span>$web_tip</span></p>
     <div class="checks"><a href="$checksums"><svg aria-hidden="true"><use href="#shield"/></svg>$hash</a><a href="$notes">$all_files <svg aria-hidden="true"><use href="#out"/></svg></a></div>
+    <section class="web-player" id="iphone" aria-labelledby="iphone-title">
+      <div>
+        <div class="eyebrow"><svg aria-hidden="true"><use href="#world"/></svg>$web_label</div>
+        <h2 id="iphone-title">$web_title</h2>
+        <p>$web_intro</p>
+        <a class="button" href="${root}play/"><svg aria-hidden="true"><use href="#signal"/></svg>$web_open</a>
+      </div>
+      <div class="steps">
+        <h3>$iphone_title</h3>
+        <ol>
+          <li>$step_open</li>
+          <li><svg aria-hidden="true"><use href="#share"/></svg> $step_share</li>
+          <li><svg aria-hidden="true"><use href="#add-home"/></svg> $step_home</li>
+          <li>$step_finish</li>
+        </ol>
+        <a href="$apple_url">$apple_guide <svg aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+    </section>
   </section>
   <section class="preview" id="preview">
     <div class="wrap showcase">

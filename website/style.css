@@ -45,9 +45,31 @@ h1 em{font-style:normal;color:var(--orange)}
 .tour{padding:14px 0}
 .tour svg{width:17px}
 .actions a{white-space:nowrap}
-.web-player{display:flex;align-items:baseline;gap:10px 18px;margin:22px 0 0;padding:18px 22px;background:#e9efe8;border-radius:16px;font-size:15px;line-height:1.6}
-.web-player a{font-weight:750;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
-@media(max-width:660px){.web-player{display:grid;padding:15px 18px}}
+.iphone-link,.steps a{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:15px;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.iphone-link{margin-top:8px}
+.iphone-link svg:last-child,.steps a svg{width:1em}
+.web-player{display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:6%;margin-top:44px;padding:clamp(28px,4vw,56px);border-radius:22px;background:#e9efe8}
+.web-player h2{font-size:clamp(29px,2.7vw,40px);margin:13px 0 16px;text-wrap:balance}
+.web-player p,.steps li{color:var(--sub);line-height:1.75;text-wrap:pretty}
+.web-player .button{width:fit-content;margin-top:23px;font-size:16px;padding:14px 21px}
+.steps{border-left:1px solid #c3d0c3;padding-left:clamp(24px,4vw,56px)}
+.steps h3{font-size:22px;letter-spacing:-.025em;line-height:1.35;text-wrap:balance}
+.steps ol{padding-left:2em;margin:16px 0 0}
+.steps li{padding-left:.25em;margin-top:12px}
+.steps li::marker{color:var(--rust);font-weight:750}
+.steps strong{color:var(--ink);display:inline-block;max-width:100%}
+.steps li svg{color:var(--ink);vertical-align:-.2em}
+.steps a{margin-top:6px}
+@media(max-width:800px){
+  .web-player{grid-template-columns:1fr;gap:24px;padding:clamp(18px,5vw,34px);margin-top:30px}
+  .web-player .eyebrow{justify-content:flex-start}
+  .web-player h2{margin:10px 0}
+  .web-player p,.steps li{font-size:15px}
+  .web-player .button{margin-top:16px}
+  .steps{border:0;border-top:1px solid #c3d0c3;padding:21px 0 0}
+  .steps h3{font-size:20px}
+  .steps ol{padding-left:1.5em}
+}
 .scene{pointer-events:none;width:56%;position:absolute;right:-2%;top:51%;transform:translateY(-50%)}
 .radio{width:100%}
 :lang(en) .eyebrow{text-transform:uppercase;font-size:13px}

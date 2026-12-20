@@ -7,7 +7,7 @@ Turn the dial. Wander the world.
 
 **简体中文**　|　[English](README.en.md)　·　[官方网站](https://thehandsomecatwantsacutefish.github.io/WanderDial/)　·　[在线收听](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)　·　[最新版本](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[反馈问题](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
 
-世界之声（英文名 WanderDial，读作「Wander Dial」）是一款免费的网络收音机，收录全球 55,000 多个广播电台，支持 **Android、Windows、Chrome 和 Edge**。你可以在通勤时听本地交通广播，工作时打开法国 FIP，或在睡前听一会儿 Jazz24。无需注册，没有广告。界面支持简体中文和英文。
+世界之声（英文名 WanderDial，读作「Wander Dial」）是一款免费的网络收音机，收录全球 55,000 多个广播电台。你可以在 **iPhone、iPad 和电脑**上使用网页版（PWA），也可以下载 **Android、Windows** 版或 **Chrome / Edge** 扩展。通勤时听本地交通广播，工作时打开法国 FIP，或在睡前听一会儿 Jazz24。无需注册，无应用内广告，支持简体中文和英文。
 
 各端共用一份电台目录。**同一个电台的多条播放地址会合并为备用线路**，连接失败时播放器自动尝试下一条。目录可离线搜索，收听直播需要联网。
 
@@ -17,11 +17,24 @@ Turn the dial. Wander the world.
   <img src="docs/extension.png" width="26%" alt="浏览器扩展正在收听 Jazz24">
 </p>
 
-## [在线收听 · 网页版](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
+## [在线收听 · 网页版（PWA）](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
 
-用手机或电脑打开链接，点选电台即可收听。在 iPhone 或 iPad 上，用 Safari 打开播放器，轻点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」后轻点「添加」。Chrome 和 Edge 可以使用浏览器菜单中的安装选项。
+网页版是可安装的渐进式网页应用（PWA）。用手机或电脑打开链接，点一下电台就能听，无需下载安装包。可以按地区和类型找台、收藏电台、查看最近收听、切换线路或设置睡眠定时。添加到主屏幕后，轻点 WanderDial 图标就能直接进入播放器。
 
-网页版只显示有 HTTPS 线路的电台。部分电台限制浏览器跨域访问，或使用当前浏览器不支持的格式。首次联网缓存完成后可离线查找电台，直播仍然需要联网。清除浏览器网站数据会清除本地收藏和设置。锁屏播放和睡眠定时受系统后台策略影响。
+### 在 iPhone 上添加到主屏幕
+
+1. 用 **Safari 浏览器**打开[世界之声播放器](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)。看到电台列表后再继续。如果链接在微信等应用内打开，请先切换到 Safari。
+2. 轻点 **共享**（方框上有向上箭头）。如果工具栏没有这个按钮，先打开 **页面菜单**，再选 **共享**。
+3. 向下滚动，选择 **添加到主屏幕**。找不到时，滑到列表底部，点 **编辑操作**，把这个选项加回来。
+4. 如果看到 **作为网页 App 打开**，请开启它，然后轻点 **添加**。回到主屏幕，打开 **WanderDial**，点选电台开始收听。
+
+[官网分步教程](https://thehandsomecatwantsacutefish.github.io/WanderDial/#iphone) · [Apple 官方指南](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)
+
+iPad 也可以通过 Safari 的共享菜单添加。电脑上的 Chrome 和 Edge 可使用浏览器菜单中的安装选项。
+
+- **电台与网络**　网页版仅显示提供 HTTPS 线路的电台。部分电台限制浏览器播放，或使用浏览器不支持的格式。首次联网缓存目录后可以离线搜索，直播始终需要联网。
+- **锁屏与后台**　开始收听后，可在支持的设备上通过锁定屏幕或控制中心暂停、继续播放。后台播放和睡眠定时受系统限制。
+- **本地数据**　收藏和设置保存在本机，清除网站数据可能导致它们丢失。
 
 ## 0.1.12 更新
 
@@ -66,7 +79,7 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 - **切换播放源**　点播放器爱心右侧的双箭头（⇄），即可查看和选择同一电台的其他线路。开播或播放中连续 5 秒无响应时，播放器会尝试下一条线路。只有一个源时会重试一次。多条线路都失败时，可以点「重新连接」或「选择播放源」。仍可长按安卓电台或点击「···」查看详情。
 - **收藏与定时**　点爱心收藏电台，在「最近」里找回听过的电台。点月亮可设置 15 至 120 分钟后停止播放。
 - **后台播放**　Android 支持系统媒体控制。Windows 最小化后可在系统托盘控制播放。关闭扩展弹窗后，保持浏览器运行即可继续收听。
-- **添加自己的电台**　点「＋」输入 HTTP 或 HTTPS 直播地址，或导入 UTF-8 编码的 M3U 电台列表。每次最多 1 MB、1,000 个电台。HLS 直播请直接粘贴播放地址。
+- **添加自己的电台**　点「＋」输入 HTTPS 直播地址，或导入 UTF-8 编码的 M3U 电台列表。网页版只支持 HTTPS，其他版本也支持 HTTP。每次最多 1 MB、1,000 个电台。HLS 直播请直接粘贴播放地址。
 
 ### 电脑端快捷键
 

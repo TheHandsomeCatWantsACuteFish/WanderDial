@@ -7,7 +7,7 @@
 
 [简体中文](README.md)　|　**English**　·　[Official website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)　·　[Listen now](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)　·　[Latest release](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[Report a problem](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
 
-WanderDial (pronounced “Wander Dial”) is a free internet radio player for **Android, Windows, Chrome, and Edge** with over 55,000 stations worldwide. Catch local traffic reports on your commute, tune in to FIP from France while you work, or fall asleep to Jazz24. There are no ads or accounts. The interface is available in **English and Simplified Chinese**.
+WanderDial (pronounced “Wander Dial”) is a free internet radio player with over 55,000 stations worldwide. Listen on **iPhone, iPad or desktop** with the web app (PWA), download the **Android or Windows** app, or install the **Chrome or Edge** extension. Catch local traffic reports on your commute, tune in to FIP from France while you work, or fall asleep to Jazz24. There are no in-app ads or accounts. The interface is available in **English and Simplified Chinese**.
 
 All clients share a station catalog. WanderDial groups multiple streams for the same station into one entry and **automatically tries another stream if a connection fails**. You can browse and search offline. Live audio requires an internet connection.
 
@@ -17,11 +17,24 @@ All clients share a station catalog. WanderDial groups multiple streams for the 
   <img src="docs/extension-en.png" width="26%" alt="Browser extension playing Jazz24">
 </p>
 
-## [Listen in your browser](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
+## [Listen in your browser · Web app (PWA)](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
 
-Open the player and choose a station. On iPhone or iPad, open the player in Safari, tap **Share → Add to Home Screen**, turn on **Open as Web App** and tap **Add**. In Chrome or Edge, use the browser’s install menu.
+WanderDial is a progressive web app (PWA). Open it on your phone or computer and pick a station to listen right away. No download is required. Browse by region or genre, save favorites, revisit recent stations, switch streams and set a sleep timer. Add WanderDial to your Home Screen to launch the player with one tap.
 
-The web player lists stations with HTTPS streams. Some stations restrict browser access or use unsupported formats. After the first successful cache, you can search offline. Live radio requires an internet connection. Clearing site data removes local favorites and preferences. Background restrictions can affect lock screen playback and sleep timers.
+### Add WanderDial to your iPhone Home Screen
+
+1. Open the [WanderDial player](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/) in **Safari** and wait for the station list. If the link opens inside another app, switch to Safari first.
+2. Tap **Share** (the square with an upward arrow). If you don’t see it in the toolbar, open the **Page Menu** and choose **Share**.
+3. Scroll down and tap **Add to Home Screen**. If it’s missing, tap **Edit Actions** at the bottom of the list to add it.
+4. Turn on **Open as Web App** if shown, then tap **Add**. Open **WanderDial** from your Home Screen and tap a station to listen.
+
+[Step-by-step guide](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/#iphone) · [Apple’s iPhone guide](https://support.apple.com/guide/iphone/iphea86e5236/ios)
+
+On iPad, use the Share menu in Safari. On desktop, look for the install option in Chrome or Edge.
+
+- **Stations and connectivity.** The web player lists only stations with HTTPS streams. Some broadcasters restrict browser playback or use unsupported formats. Once the catalog is cached you can search offline. Live radio always needs an internet connection.
+- **Lock Screen and background playback.** On supported devices, pause and resume from the Lock Screen or Control Center. System restrictions can affect background playback and sleep timers.
+- **Local data.** Favorites and settings stay on your device. Clearing site data can remove them.
 
 ## What’s new in 0.1.12
 
@@ -66,7 +79,7 @@ Choose **System default**, **简体中文**, or **English**. Each client remembe
 - **Switch streams.** Select the two arrows (⇄) next to the heart to choose another stream for the same station. If audio fails to start or stalls for 5 seconds, WanderDial tries the next stream. A station with only one stream gets one retry. If all streams fail, select **Try again** or **Choose a stream**. Single-stream stations offer **Try again**. You can still press and hold a station on Android or use **···** to see details.
 - **Save a station or set a timer.** Tap the heart to add a favorite. Open **Favorites** or **Recent** to find it again. The moon sets a sleep timer for 15 to 120 minutes.
 - **Listen in the background.** Android supports system media controls. Minimize the Windows app to the system tray. You can close the extension popup and keep listening while the browser stays open.
-- **Add a station.** Use **＋** to enter an HTTP or HTTPS stream URL or import a UTF-8 M3U station list. Each import can contain up to 1,000 stations in a file of up to 1 MB. For an HLS stream, paste the stream URL directly.
+- **Add a station.** Use **＋** to enter an HTTPS stream URL or import a UTF-8 M3U station list. The web player requires HTTPS. Other versions also accept HTTP. Each import can contain up to 1,000 stations in a file of up to 1 MB. For an HLS stream, paste the stream URL directly.
 
 ### Desktop keyboard shortcuts
 

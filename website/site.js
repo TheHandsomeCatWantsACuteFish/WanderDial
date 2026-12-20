@@ -51,6 +51,6 @@ const initial = tabs.findIndex(tab => tab.hash === location.hash)
 select(initial < 0 ? (matchMedia('(max-width: 600px)').matches ? 1 : 0) : initial)
 document.querySelectorAll('.lang,footer [lang]').forEach(link => {
   link.addEventListener('click', () => {
-    if (['#downloads','#preview','#faq'].includes(location.hash)) link.hash = location.hash
+    if (['#downloads','#iphone','#preview','#faq'].includes(location.hash)) link.hash = location.hash
   })
 })
