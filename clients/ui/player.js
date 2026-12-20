@@ -102,7 +102,7 @@
     watch = setTimeout(tune, state.station.sources.length > 1 ? 150 : 400)
   }
   // Keep original URLs for HLS relative references. Only the transport uses the Windows bridge.
-  class WindowsLoader extends Hls.DefaultConfig.loader {
+  const WindowsLoader = desktop && class extends Hls.DefaultConfig.loader {
     load(ctx, config, callbacks) {
       const original = ctx.url
       ctx.url = 'http://bridge.airdial.example/relay?url=' + encodeURIComponent(original)
@@ -136,7 +136,7 @@
     // send manifest updates or repeated waiting/playing events.
     let progressAt = performance.now()
     let position = a.currentTime
-    let started = false, playAttempt = 0
+    let started = false, playAttempt = 0, waitingForHls = false
     function progress() {
       if (!current() || expired() || state.status === 'paused' || !started || a.seeking || a.currentTime === position) return
       position = a.currentTime
@@ -180,9 +180,10 @@
     }
     if (web) {
       a.onpause = () => {
-        if (current() && a.paused && !a.ended && !a.error) pauseWeb()
+        if (current() && !waitingForHls && a.paused && !a.ended && !a.error) pauseWeb()
       }
       resume = () => {
+        if (waitingForHls) return tune()
         explicitPause = false
         // A paused live playlist can be minutes behind. Rejoin its current seekable window.
         try {
@@ -197,6 +198,7 @@
       reconcile = () => {
         if (!current() || expired()) return
         if (session?.state === 'interrupted') return pauseWeb()
+        if (waitingForHls) return // No source attached while the HLS library loads.
         if (a.paused && !a.error && !a.ended) return pauseWeb()
         if (state.status === 'paused') {
           // Only follow a resume initiated by the OS. Never start audio on focus alone.
@@ -236,7 +238,22 @@
       if (web) action('stop',() => stop())
     }
     if (!/^https?:\/\//i.test(url)) return fail()
-    if (format === 'HLS' && !(web && a.canPlayType('application/vnd.apple.mpegurl')) && Hls.isSupported()) {
+    const needsHls = format === 'HLS' && !(web && a.canPlayType('application/vnd.apple.mpegurl'))
+    if (web && needsHls && typeof Hls === 'undefined') {
+      // Safari uses native HLS. Other browsers only need this library for a playlist.
+      waitingForHls = true
+      webScript('hls.min.js').then(() => {
+        if (!current() || state.status === 'paused' || expired()) return
+        waitingForHls = false
+        attach()
+      }).catch(() => fail())
+    } else attach()
+    function attach() {
+      if (!needsHls || !Hls.isSupported()) {
+        a.src = url
+        start()
+        return
+      }
       hls = new Hls({enableWorker: false, maxBufferLength: 20, backBufferLength: 0,
         ...(desktop ? {loader: WindowsLoader} : {})})
       hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal) fail() })
@@ -244,9 +261,6 @@
       hls.attachMedia(a)
       hls.loadSource(url)
       if (web) start()
-    } else {
-      a.src = url
-      start()
     }
   }
   function command(c) {

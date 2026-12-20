@@ -8,6 +8,7 @@ button:disabled{cursor:default}
 main,#list{min-height:0}
 .brand img{border-radius:24%}
 .filters select{padding-block:0;line-height:normal}
+#count .retry-catalog{min-height:36px;padding:0 8px;border-radius:12px;background:var(--tint);color:var(--rust);font-weight:650}
 #preferences select{padding-block:0;line-height:normal}
 main{max-width:1260px;margin-inline:auto}
 #list{flex:1;overscroll-behavior:contain}
@@ -224,7 +225,7 @@ summary{cursor:pointer}
   @media(max-width:620px){
     .brand img,html:lang(en) .brand img{width:26px}
     .brand,html:lang(en) .brand{font-size:14px}
-    #count{display:none}
+    #count:not(:has(.retry-catalog)){display:none}
     nav button,html:lang(en) nav button{font-size:10px}
   }
 }

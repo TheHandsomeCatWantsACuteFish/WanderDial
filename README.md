@@ -148,7 +148,7 @@ Linux 和 macOS 将命令开头换成 `./gradlew`。Robolectric 测试覆盖检�
 
 ### 网页版（PWA）
 
-使用 Node.js 24，运行 `npm ci --prefix clients --ignore-scripts` 和 `node clients/build-pwa.mjs`，将 `build/site/play/` 部署到 HTTPS 网站的独立子目录。浏览器端从 GitHub 的 `airdial-data` 分支或 jsDelivr 读取目录。服务工作线程只缓存播放器和内置目录，不缓存直播。
+使用 Node.js 24，运行 `npm ci --prefix clients --ignore-scripts` 和 `node clients/build-pwa.mjs`，将 `build/site/play/` 部署到 HTTPS 网站的独立子目录。构建时提取 HTTPS 线路，将前 100 个电台随播放器一起加载。完整目录在后台下载，校验后存入 IndexedDB。服务工作线程缓存播放器和离线导入工具，不重复下载电台目录，也不缓存直播。目录更新仍可使用 GitHub 的 `airdial-data` 分支、jsDelivr 或离线包。
 
 官网构建完成后，在 `clients` 目录运行 `npx playwright install chromium webkit` 和 `node test-pwa.mjs`，检查主屏幕入口、语言切换、换源和离线启动。
 

@@ -66,7 +66,7 @@ const stationId = s => s.code ? s.code + ':' + s.name : s.sources[0][0]
 function compact({name, code, area, genre, sources}) {
   return {name, code, area, genre, sources: typeof sources === 'string' ? JSON.parse(sources) : sources}
 }
-const sql = initSqlJs()
+let sql = webPlayer ? null : initSqlJs()
 const database = new Promise((resolve, reject) => {
   const op = indexedDB.open(webPlayer ? 'wanderdial-web' : 'airdial', 1)
   op.onupgradeneeded = () => op.result.createObjectStore('catalog')
@@ -74,13 +74,14 @@ const database = new Promise((resolve, reject) => {
   op.onsuccess = () => resolve(op.result)
 })
 
-async function cache(value) {
+async function cache(value, key = 'latest') {
   const db = await database
   return new Promise((resolve, reject) => {
     const tx = db.transaction('catalog', value ? 'readwrite' : 'readonly')
     const data = tx.objectStore('catalog')
-    const op = data.get('latest')
-    if (value) op.onsuccess = () => {
+    const writingBundle = value && key === 'web'
+    const op = writingBundle ? data.put(value,key) : data.get(key)
+    if (value && !writingBundle) op.onsuccess = () => {
       // A slower tab must never overwrite a newer download committed by another tab.
       const other = op.result?.manifest
       if (other && (other.revision > value.manifest.revision ||
@@ -121,6 +122,10 @@ async function unpack(bytes, manifest) {
     throw Error(tr('清单格式不正确'))
   if (sha256(bytes) !== manifest.sha256)
     throw Error(tr('目录校验失败'))
+  if (webPlayer && !sql) {
+    await webScript('sql-wasm.js')
+    sql ??= initSqlJs().catch(error => { sql = null; throw error })
+  }
   const decompressed = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const db = new (await sql).Database(await limited(decompressed, 128 * 1024 * 1024))
   const stations = [], lookup = new Map(), names = new Map()
@@ -175,6 +180,7 @@ async function loadCatalog() {
     const saved = await cache()
     if (saved?.manifest?.revision >= builtIn.revision) return await unpack(saved.bytes, saved.manifest)
   } catch (err) { console.warn(err) }
+  if (webPlayer) return loadWebBundle()
   return unpack(new Uint8Array(await (await fetch('stations.pack')).arrayBuffer()),
     builtIn)
 }
@@ -195,12 +201,12 @@ function validateUpdate(manifest, current) {
       throw Error(tr('目录校验失败'))
   }
 }
-async function applyUpdate(current, manifest, getBytes) {
+async function applyUpdate(current, manifest, getBytes, imported) {
   validateUpdate(manifest, current)
-  if (manifest.sha256 === current.sha256) {
+  if (!current.partial && manifest.sha256 === current.sha256) {
     if (manifest.revision > current.revision) {
-      const bytes = current.sha256 === bundled
-        ? new Uint8Array(await (await fetch('stations.pack')).arrayBuffer()) : (await cache())?.bytes
+      const bytes = imported ?? (current.sha256 === bundled
+        ? new Uint8Array(await (await fetch('stations.pack')).arrayBuffer()) : (await cache())?.bytes)
       if (!bytes || sha256(bytes) !== manifest.sha256) throw Error(tr('目录校验失败'))
       await cache({bytes, manifest})
       current.revision = manifest.revision
@@ -245,5 +251,5 @@ async function importCatalog(file, current) {
       file.size !== end+1+manifest.bytes) throw Error(tr('目录校验失败'))
   const bytes = new Uint8Array(await file.slice(end+1).arrayBuffer())
   if (sha256(bytes) !== manifest.sha256) throw Error(tr('目录校验失败'))
-  return applyUpdate(current,manifest,() => bytes)
+  return applyUpdate(current,manifest,() => bytes,bytes)
 }

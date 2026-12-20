@@ -184,7 +184,7 @@ async function play(item, line) {
   store('last',station)
   pendingSelection = station
   try {
-    await dispatch('play',{station,line,volume,revision:catalog?.manifest.revision})
+    await dispatch('play',{station,line,volume,revision:catalog?.manifest.partial ? 0 : catalog?.manifest.revision})
   } finally {
     if (pendingSelection === station) pendingSelection = null
   }
@@ -307,6 +307,7 @@ function filter() {
   draw()
   if (!results.length) list.append(node('div','empty',terms.length || region || genre !== '全部' ? tr('没有找到电台，换个关键词或筛选条件试试') :
     {discover:tr('正在加载目录…'),favorites:tr('点电台旁的爱心，即可添加收藏'),recent:tr('收听过的电台会显示在这里'),custom:tr('点击「＋」添加自己的电台')}[view]))
+  if (webPlayer) showWebProgress()
 }
 function chooseGenre(button) {
   genre = button.dataset.genre
@@ -458,7 +459,7 @@ $('file').onchange = async e => {
 }
 function syncStation() {
   const previous = state.replacement || state.station
-  if (!catalog || !previous?.code || (state.revision || 0) >= catalog.manifest.revision) return
+  if (!catalog || catalog.manifest.partial || !previous?.code || (state.revision || 0) >= catalog.manifest.revision) return
   const station = compact(currentEntry(previous))
   const revision = catalog.manifest.revision
   const hasPlayer = state.revision !== undefined || playing()
@@ -473,6 +474,7 @@ function syncStation() {
   }
 }
 function install(data) {
+  const scroll = catalog?.manifest.partial ? list.scrollTop : 0
   catalog = data
   const {stations} = data
   const refresh = item => {
@@ -500,6 +502,10 @@ function install(data) {
   else syncStation()
   if (!activeRoute) busy(false)
   renderFilters()
+  if (scroll) {
+    while (rendered < results.length && list.scrollHeight < scroll+list.clientHeight) draw()
+    list.scrollTop = scroll
+  }
 }
 function renderFilters() {
   const {stations, names} = catalog
@@ -537,7 +543,7 @@ function busy(value) {
   for (const id of ['update','route','offline']) $(id).disabled = value
 }
 async function check(manual, file) {
-  if (!catalog || activeRoute) return
+  if (!catalog || activeRoute || (catalog.manifest.partial && (!manual || catalog.loading))) return
   if (webPlayer && !manual && !navigator.onLine) return
   const elapsed = Date.now()-read('attempt',0)
   if (!manual && (!read('auto',true) || (elapsed >= 0 && elapsed < 86400000))) return
@@ -592,15 +598,11 @@ window.addEventListener('storage', e => {
   if (view === 'recent' && key === 'recent') appendRecent(read('recent',[])[0])
   if (view === 'custom' && key === 'custom') filter()
 })
-loadCatalog().then(data => { install(data); check(false) }).catch(e => {
+if (webPlayer) startWebCatalog()
+else loadCatalog().then(data => { install(data); check(false) }).catch(e => {
   console.error(e)
   $('count').textContent = tr('目录加载失败')
-  list.textContent = tr(webPlayer ? '请联网后重新加载，或更新浏览器。' : '请完整解压安装包后重试。')
-  if (webPlayer) {
-    const retry = node('button','primary',tr('重新加载'))
-    retry.onclick = () => location.reload()
-    list.append(retry)
-  }
+  list.textContent = tr('请完整解压安装包后重试。')
 })
 
 function changeLanguage() {

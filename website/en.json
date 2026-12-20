@@ -16,7 +16,7 @@
   "iphone_link": "Add to your iPhone Home Screen",
   "web_label": "Web app · PWA",
   "web_title": "Listen on iPhone",
-  "web_intro": "Open the player on your phone or computer and tap a station to listen. No download required. Search for stations, save favorites, switch streams or set a sleep timer. Add WanderDial to your Home Screen to open the player with one tap.",
+  "web_intro": "Open the player on your phone or computer and choose from 100 featured stations or your favorites. The full catalog loads in the background while you listen. Add WanderDial to your Home Screen to open the player with one tap.",
   "web_open": "Open web player",
   "iphone_title": "Add to your iPhone Home Screen",
   "step_open": "Open the web player in <strong>Safari</strong> and wait for the station list. If the link opens inside another app, switch to Safari first.",
@@ -68,6 +68,10 @@
     [
       "Can I keep listening when I lock my iPhone?",
       "Once a station is playing, supported devices let you pause and resume from the Lock Screen or Control Center. iOS can limit background playback and affect sleep timers. If audio stops, return to the player and tap Play."
+    ],
+    [
+      "Why do I only see a few stations when I open the web player?",
+      "Featured stations appear first. Search results fill in as soon as the full catalog is ready. If you lose your connection, you can still browse featured stations, favorites and recent stations. The player retries when you reconnect. You can also tap Retry loading next to the search box without refreshing the page."
     ],
     [
       "Can I listen offline?",

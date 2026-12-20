@@ -148,7 +148,7 @@ On Linux and macOS, replace `.\gradlew.bat` with `./gradlew`. Robolectric tests 
 
 ### Web player (PWA)
 
-With Node.js 24, run `npm ci --prefix clients --ignore-scripts` and `node clients/build-pwa.mjs`. Serve `build/site/play/` from its own HTTPS subdirectory. The player checks the GitHub `airdial-data` branch or jsDelivr for catalog updates. Its service worker caches the player and bundled catalog only. Live streams are never cached.
+With Node.js 24, run `npm ci --prefix clients --ignore-scripts` and `node clients/build-pwa.mjs`. Serve `build/site/play/` from its own HTTPS subdirectory. The build extracts HTTPS streams and bundles the first 100 stations with the player. The full web catalog downloads in the background and goes into IndexedDB after verification. The service worker caches the player and offline import tools, leaving the catalog to the app. Live streams are never cached. Updates still work via the GitHub `airdial-data` branch, jsDelivr or an offline file.
 
 After building the website, run `npx playwright install chromium webkit` and `node test-pwa.mjs` from `clients` to check installation guidance, languages, fallback and offline startup.
 

@@ -1,6 +1,8 @@
 // Build website/build.py + clients/build-pwa.mjs first. Uses a temporary local origin.
 import {chromium,webkit} from 'playwright'
 import {createServer} from 'node:http'
+import {createHash} from 'node:crypto'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {readFileSync,statSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
@@ -9,6 +11,7 @@ const site = fileURLToPath(new URL('../build/site/',import.meta.url))
 const app = '/WanderDial/play/'
 const mime = {html:'text/html; charset=utf-8',css:'text/css',wasm:'application/wasm',js:'text/javascript',
   png:'image/png',svg:'image/svg+xml',webmanifest:'application/manifest+json'}
+let holdCatalog, transfers = 0, legacy = 0
 const server = createServer((req,res) => {
   const path = new URL(req.url,'http://localhost').pathname
   if (path==='/live.wav') {
@@ -20,6 +23,11 @@ const server = createServer((req,res) => {
   }
   const file = site + path.replace(/^\/WanderDial\//,'') + (path.endsWith('/')?'index.html':'')
   if (!path.startsWith('/WanderDial/') || !statSync(file,{throwIfNoEntry:false})?.isFile()) return res.writeHead(404).end()
+  if (path.endsWith('stations.pack')) legacy++
+  if (/\/web-[a-f0-9]+\.pack$/.test(path)) {
+    transfers++
+    if (holdCatalog) return holdCatalog(res,file)
+  }
   res.writeHead(200,{'Content-Type':mime[file.split('.').pop()]||'application/octet-stream'})
   res.end(readFileSync(file))
 })
@@ -61,10 +69,119 @@ wave.write('RIFF'); wave.writeUInt32LE(wave.length-8,4); wave.write('WAVEfmt ',8
 wave.writeUInt32LE(16,16); wave.writeUInt16LE(1,20); wave.writeUInt16LE(1,22)
 wave.writeUInt32LE(8000,24); wave.writeUInt32LE(16000,28); wave.writeUInt16LE(2,32)
 wave.writeUInt16LE(16,34); wave.write('data',36); wave.writeUInt32LE(wave.length-44,40)
+// Hold back the full download until the listener is already playing a station.
+// Test the actual server request count, including requests from the service worker.
+async function startup(b,name) {
+  const c=await b.newContext({locale:'zh-CN',isMobile:true,hasTouch:true,viewport:{width:375,height:812}})
+  const p=await c.newPage()
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  p.setDefaultTimeout(10000)
+  await p.addInitScript(()=>localStorage.setItem('wanderdial:auto','false'))
+  let release
+  transfers=legacy=0
+  const pending=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('Catalog request not received')),10000)
+    timer.unref()
+    holdCatalog=(res,file)=>{
+      clearTimeout(timer)
+      release=()=>res.end(readFileSync(file))
+      resolve()
+    }
+  })
+  try {
+    await Promise.all([pending,p.goto(player)])
+    await p.locator('.station').first().waitFor()
+    await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
+    assert.equal(transfers,1)
+    assert.equal(legacy,0)
+    assert.deepEqual(await p.evaluate(()=>[catalog.stations.length,catalog.manifest.partial,
+      typeof initSqlJs,typeof Hls]),[100,true,'undefined','undefined'])
+    await capture(p,name+'-starter')
+    await p.click('#star')
+    await p.evaluate(src=>{state.station={...state.station,sources:[[src,'WAV',128]]}},origin+'/live.wav')
+    await p.click('#play')
+    await p.waitForFunction(()=>state.status==='live')
+    const before=await p.evaluate(()=>{
+      dispatch('sleep',{minutes:15})
+      return [state.station.name,state.line,state.until,document.querySelector('audio').src]
+    })
+    await p.fill('#search','Jazz24')
+    await p.waitForFunction(()=>results.length===1)
+    release()
+    await p.waitForFunction(()=>catalog.stations.length>30000)
+    assert.deepEqual(await p.evaluate(()=>[state.station.name,state.line,state.until,document.querySelector('audio').src]),before)
+    assert.equal(await p.evaluate(()=>state.status),'live')
+    assert.equal(await p.inputValue('#search'),'Jazz24')
+    assert.equal(await p.evaluate(()=>read('favorites',[]).length),1)
+    await p.click('#play')
+    await c.setOffline(true)
+    await p.reload()
+    await p.waitForFunction(()=>catalog.stations.length>30000)
+    assert.equal(transfers,1)
+    assert.equal(legacy,0)
+    await c.setOffline(false)
+    // A failed integrity check must leave the starter and saved stations usable.
+    await p.evaluate(()=>cache(new Uint8Array([0]),'web'))
+    holdCatalog=res=>res.end('invalid catalog')
+    await p.reload()
+    await p.locator('.retry-catalog').waitFor()
+    assert.equal(await p.evaluate(()=>catalog.stations.length),100)
+    await p.setViewportSize({width:568,height:290})
+    assert.ok(await p.isVisible('.retry-catalog'))
+    await p.setViewportSize({width:375,height:812})
+    await p.click('[data-view=favorites]')
+    assert.equal(await p.locator('.station').count(),1)
+    await p.click('[data-view=discover]')
+    holdCatalog=null
+    await p.click('.retry-catalog')
+    await p.waitForFunction(()=>catalog.stations.length>30000)
+    assert.equal(transfers,3)
+    assert.equal(legacy,0)
+    // A browser without native HLS must load its polyfill on demand and still
+    // advance to a working fallback when the playlist is broken.
+    await p.evaluate(base=>{
+      document.querySelector('audio').canPlayType=()=>''
+      state.station={...state.station,sources:[[base+'/missing.m3u8','HLS',128],[base+'/live.wav','WAV',128]]}
+      state.line=0
+    },origin)
+    await p.click('#play')
+    await p.waitForFunction(()=>typeof Hls==='function' && state.status==='live' && state.line===1)
+    await p.click('#play')
+    // Newer offline packages still use the shared SQLite format. Exercise lazy
+    // loading of the decoder from the service worker, without network access.
+    await c.setOffline(true)
+    const raw=readFileSync(site+'play/stations.pack')
+    const bytes=gzipSync(gunzipSync(raw),{level:1})
+    const manifest=await p.evaluate(()=>{
+      window.builtCatalog=catalog
+      const {schema,revision,streams,stations}=catalog.manifest
+      return {schema,revision:revision+1,streams,stations}
+    })
+    manifest.sha256=createHash('sha256').update(bytes).digest('hex')
+    manifest.bytes=bytes.length
+    await p.setInputFiles('#offlineFile',{name:'test.airdial',mimeType:'application/octet-stream',
+      buffer:Buffer.concat([Buffer.from(JSON.stringify(manifest)+'\n'),bytes])})
+    await p.waitForFunction(hash=>catalog.manifest.sha256===hash,manifest.sha256)
+    assert.ok(await p.evaluate(()=>catalog.lookup.size===builtCatalog.lookup.size &&
+      catalog.stations.length===builtCatalog.stations.length && catalog.stations.every((s,i)=>{
+        const old=builtCatalog.stations[i]
+        return old.keywords===s.keywords && JSON.stringify(compact(old))===JSON.stringify(compact(s))
+      })))
+    await p.reload()
+    await p.waitForFunction(hash=>catalog.manifest.sha256===hash,manifest.sha256)
+    assert.deepEqual(errors,[])
+    console.log(name,'one catalog transfer, early play, search, timer, retry, offline import and catalog parity passed')
+  } finally {
+    holdCatalog=null
+    await c.close()
+  }
+}
 async function test(engine) {
   const name=engine.name()
   const b=await engine.launch({headless:true})
   try {
+    if (!process.env.LIVE_RADIO) await startup(b,name)
     const c=await b.newContext({locale:'zh-CN',isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
     const page=await c.newPage()
     const errors=[]
@@ -93,13 +210,14 @@ async function test(engine) {
     assert.equal(await page.locator('.actions a').first().evaluate(a=>a.href),player)
     await page.locator('.actions a').first().click()
     await page.locator('.station').first().waitFor()
+    if (!process.env.LIVE_RADIO) await page.waitForFunction(()=>!catalog.manifest.partial)
     await capture(page,name+'-home')
     const count=await page.locator('.station').count()
     assert.ok(count>0)
     const info = await page.evaluate(()=>[catalog.stations.length,catalog.manifest.stations,state.station.name,
       state.station.sources[state.line][1],!!navigator.serviceWorker,document.documentElement.lang])
     console.log(name,info)
-    assert.ok(info[0]>30000 && info[1]>=info[0])
+    assert.ok((info[0]>30000 || process.env.LIVE_RADIO && info[0]===100) && info[1]>=info[0])
     assert.ok(await page.evaluate(()=>state.station.sources.some(r=>r[1]==='MP3') &&
       state.station.sources.every(r=>r[0].startsWith('https://')) && state.station.sources.length>1))
     assert.equal(info[5],'zh-CN')
@@ -109,14 +227,18 @@ async function test(engine) {
       })
       const start=Date.now()
       await page.click('#play')
-      await page.waitForFunction(()=>state.status==='live')
-      await page.waitForFunction(()=>read('recent',[]).length && state.status==='live')
-      console.log('Live station',await page.evaluate(()=>[state.station.name,state.station.sources[state.line][1],state.line+1]), Date.now()-start,'ms')
+      // A first 'playing' event at time zero may precede real audio and buffering.
+      await page.waitForFunction(()=>read('recent',[]).length && state.status==='live' &&
+        document.querySelector('audio').currentTime>0.6)
+      console.log('Playing past 0.6s',await page.evaluate(()=>[state.station.name,state.station.sources[state.line][1],state.line+1]), Date.now()-start,'ms')
       const tick = () => page.evaluate(()=>[state.status,state.line,document.querySelector('audio').currentTime,document.visibilityState])
       const first=await tick()
       await backgroundSample(c,page,10)
-      console.log('Live after 10s',await tick())
-      assert.deepEqual((await tick()).slice(0,2),first.slice(0,2))
+      await page.waitForFunction(()=>!catalog.manifest.partial && state.status==='live')
+      const after=await tick()
+      console.log('Live after 10s',after)
+      assert.equal(after[1],first[1])
+      assert.ok(after[2]>first[2]+10)
       await page.evaluate(()=>mediaKeys.pause())
       await page.waitForFunction(()=>state.status==='paused')
       await page.evaluate(()=>mediaKeys.play())
@@ -135,7 +257,7 @@ async function test(engine) {
     }
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller)
     const cached=await page.evaluate(async()=>[...(await (await caches.open((await caches.keys())[0])).keys())].map(r=>r.url))
-    assert.ok(cached.includes(player+'stations.pack') && cached.includes(player+'sql-wasm.wasm'))
+    assert.ok(!cached.some(url=>url.endsWith('.pack')) && cached.includes(player+'sql-wasm.wasm'))
     assert.ok(cached.every(url=>url.startsWith(player)))
     const manifest=await (await c.request.get(player+'app.webmanifest')).json()
     assert.equal(new URL(manifest.start_url,player).href,player)
@@ -252,6 +374,7 @@ async function test(engine) {
     await c.setOffline(true)
     await page.reload({waitUntil:'domcontentloaded'})
     await page.locator('.station').first().waitFor()
+    await page.waitForFunction(()=>!catalog.manifest.partial)
     assert.equal(await page.locator('html').getAttribute('lang'),'en')
     await page.click('[data-view=favorites]')
     assert.equal(await page.locator('.station').count(),1)
