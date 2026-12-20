@@ -135,7 +135,7 @@ function reflect(s) {
   $('title').textContent = $('title').title = current.name
   $('subtitle').textContent = label(current) + '  ·  ' + tr(current.sources[s.line][1])
   const connecting = s.switching ? tr(current.sources.length > 1 ? '正在换源' : '正在重连') : tr('正在连接')
-  $('status').textContent = {idle:tr('准备收听'), loading:connecting, live:tr('正在直播'),blocked:tr('点击播放以继续'),failed:tr('连接失败，点击播放重试')}[s.status]
+  $('status').textContent = {idle:tr('准备收听'), loading:connecting, live:tr('正在直播'),paused:tr('已暂停'),blocked:tr('点击播放以继续'),failed:tr('连接失败，点击播放重试')}[s.status]
   $('deck').classList.toggle('live',s.status === 'live')
   const line = $('line')
   line.hidden = false
@@ -148,7 +148,7 @@ function reflect(s) {
   line.setAttribute('aria-label',caption)
   // Keep the check mark in sync if the player changes streams with the picker open.
   if ($('panel').open && !$('options').hidden && $('options').station) markStream()
-  icon($('play'),playing() ? 'stop':'play',playing() ? tr('停止'):tr('播放'))
+  icon($('play'),playing() ? 'stop':'play',playing() ? tr('停止'):tr(s.status === 'paused' ? '继续收听' : '播放'))
   $('star').classList.toggle('filled',favorite(current))
   $('star').setAttribute('aria-pressed',String(favorite(current)))
   for (const row of list.children) row.classList.toggle('active',playing() && same(row.station,current))
@@ -194,6 +194,7 @@ $('play').onclick = () => {
     pendingSelection = null
     return dispatch('stop')
   }
+  if (webPlayer && state.status === 'paused') return dispatch('resume')
   return play(state.station,state.status === 'failed' ? 0 : state.line)
 }
 function step(by) {
@@ -401,7 +402,7 @@ function lines(s, manage = false) {
 }
 $('line').onclick = () => lines(state.replacement || state.station)
 $('sleep').onclick = () => {
-  if (!playing()) return notice(tr('请先播放电台'))
+  if (!playing() && state.status !== 'paused') return notice(tr('请先播放电台'))
   choices(tr('睡眠定时'),[15,30,45,60,90,120,0].map(minutes => [minutes ? tr('{n} 分钟后停止',minutes) : tr('取消定时'),
     () => dispatch('sleep',{minutes})]))
 }

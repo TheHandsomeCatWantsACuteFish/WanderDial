@@ -29,6 +29,33 @@ const player = origin+app
 const capture = async (p,name) => {
   if (process.env.CAPTURE) await p.screenshot({path:site+'../'+name+'.png'})
 }
+// Some headless engines report every tab as visible. Exercise our real event handlers
+// in that case, without implying that the test simulated iOS suspending the process.
+async function backgroundSample(context,page,seconds) {
+  const clock=await page.evaluate(()=>document.querySelector('audio').currentTime)
+  const other=await context.newPage()
+  await other.bringToFront()
+  const simulated=await page.evaluate(()=>{
+    if (document.hidden) return false
+    for (const [key,value] of [['hidden',true],['visibilityState','hidden']])
+      Object.defineProperty(document,key,{value,configurable:true})
+    document.dispatchEvent(new Event('visibilitychange'))
+    return true
+  })
+  try {
+    await page.waitForFunction(t=>document.hidden && document.querySelector('audio').currentTime>t,
+      clock+seconds,{polling:250,timeout:seconds*1000+11000})
+    console.log('Hidden audio progress',seconds,'s, visibility event simulated:',simulated)
+  } finally {
+    await other.close()
+    await page.bringToFront()
+    if (simulated) await page.evaluate(()=>{
+      delete document.hidden
+      delete document.visibilityState
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+}
 const wave = Buffer.alloc(44+16000*20)
 wave.write('RIFF'); wave.writeUInt32LE(wave.length-8,4); wave.write('WAVEfmt ',8)
 wave.writeUInt32LE(16,16); wave.writeUInt16LE(1,20); wave.writeUInt16LE(1,22)
@@ -44,6 +71,17 @@ async function test(engine) {
     page.on('pageerror',err=>{errors.push(err.message);console.warn(err.message)})
     page.setDefaultTimeout(15000)
     await page.addInitScript(() => localStorage.setItem('wanderdial:auto','false'))
+    // Run actual audio pause/resume against the browser, with simulated OS transport keys.
+    await page.addInitScript(() => {
+      window.mediaKeys = {}
+      const media=navigator.mediaSession
+      if (!media) return
+      const bind=media.setActionHandler.bind(media)
+      media.setActionHandler=(action,callback)=>{
+        window.mediaKeys[action]=callback
+        return bind(action,callback)
+      }
+    })
     await page.goto(origin+'/WanderDial/en/')
     assert.equal(await page.locator('.actions a').first().evaluate(a=>a.href),player)
     await page.setViewportSize({width:320,height:640})
@@ -74,6 +112,16 @@ async function test(engine) {
       await page.waitForFunction(()=>state.status==='live')
       await page.waitForFunction(()=>read('recent',[]).length && state.status==='live')
       console.log('Live station',await page.evaluate(()=>[state.station.name,state.station.sources[state.line][1],state.line+1]), Date.now()-start,'ms')
+      const tick = () => page.evaluate(()=>[state.status,state.line,document.querySelector('audio').currentTime,document.visibilityState])
+      const first=await tick()
+      await backgroundSample(c,page,10)
+      console.log('Live after 10s',await tick())
+      assert.deepEqual((await tick()).slice(0,2),first.slice(0,2))
+      await page.evaluate(()=>mediaKeys.pause())
+      await page.waitForFunction(()=>state.status==='paused')
+      await page.evaluate(()=>mediaKeys.play())
+      await page.waitForFunction(()=>state.status==='live')
+      console.log('Live after media controls',await tick())
       await page.click('#play')
       await page.click('#settings')
       for(const route of ['github','cdn']) {
@@ -101,6 +149,18 @@ async function test(engine) {
     await page.click('[data-view=discover]')
     await page.fill('#search','Jazz24')
     await page.waitForFunction(()=>results.length>0 && results.length<100 && results[0].name.includes('Jazz24'))
+    if (await page.evaluate(()=>!!window.visualViewport)) {
+      await page.evaluate(()=>{
+        Object.defineProperty(visualViewport,'height',{configurable:true,value:324})
+        visualViewport.dispatchEvent(new Event('resize'))
+      })
+      await page.locator('#doneSearch').waitFor()
+      await capture(page,name+'-keyboard')
+      assert.ok(await page.locator('#list').evaluate(el=>el.getBoundingClientRect().bottom<=325))
+      await page.click('#doneSearch')
+      await page.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))})
+      await page.locator('#deck').waitFor()
+    }
     await page.fill('#search','')
     await page.selectOption('#region','CN')
     assert.ok(await page.locator('#area').isVisible())
@@ -110,7 +170,13 @@ async function test(engine) {
     await page.click('#close')
     await page.selectOption('#region','HK')
     assert.equal(await page.locator('#region option:checked').textContent(),'Hong Kong, China')
-    for (const [width,height] of [[320,568],[375,667],[844,390],[768,1024],[1366,820]]) {
+    // Headless desktop builds have no display cutout. Reserve the space used by a
+    // notched phone at two common landscape widths and check actual hit targets.
+    await page.addStyleTag({content:`
+      @media (width:812px) and (height:320px), (width:844px) and (height:390px) {
+        body{padding-left:60px!important;padding-right:60px!important;padding-bottom:25px!important}
+      }`})
+    for (const [width,height] of [[320,460],[320,568],[375,667],[568,260],[667,320],[736,345],[812,320],[844,390],[932,430],[768,1024],[1366,820]]) {
       await page.setViewportSize({width,height})
       await page.emulateMedia({colorScheme:width===375?'dark':'light'})
       await capture(page,name+'-'+width)
@@ -119,6 +185,19 @@ async function test(engine) {
         return e.scrollWidth > e.clientWidth+2
       }))
       assert.deepEqual(bad,[],name+' '+width+': '+bad.join(','))
+      if (height<=500) {
+        const bounds=await page.locator('#list').boundingBox()
+        assert.ok(bounds.height>=90 && bounds.y+bounds.height<=height+1,name+' visible list '+width)
+        const side=[812,844].includes(width)?60:0
+        for(const id of ['play','line','sleep','settings','shuffle','search']) {
+          const r=await page.locator('#'+id).boundingBox()
+          assert.ok(r && r.x>=side && r.y>=0 && r.x+r.width<=width-side+1 && r.y+r.height<=height+1,id+' '+width)
+          assert.ok(await page.locator('#'+id).evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+          }),id+' covered at '+width)
+        }
+      }
     }
     await page.setViewportSize({width:390,height:844})
     await page.click('[data-view=discover]')
@@ -152,6 +231,21 @@ async function test(engine) {
       await page.click('#sleep')
       await page.locator('#options button').first().click()
       await page.waitForFunction(()=>state.until>Date.now())
+      const deadline=await page.evaluate(()=>state.until)
+      const hadControls=await page.evaluate(()=>{
+        if (mediaKeys.pause) mediaKeys.pause()
+        else document.querySelector('audio').pause()
+        return !!mediaKeys.play
+      })
+      await page.waitForFunction(()=>state.status==='paused')
+      assert.equal(await page.locator('#play').getAttribute('aria-label'),'Resume')
+      assert.equal(await page.evaluate(()=>state.until),deadline)
+      if (hadControls) await page.evaluate(()=>mediaKeys.play())
+      else await page.click('#play')
+      await page.waitForFunction(()=>state.status==='live')
+      await backgroundSample(c,page,1)
+      assert.deepEqual(await page.evaluate(()=>[state.line,state.status,state.until]),[1,'live',deadline])
+      console.log(name,'continued audio across tab switch and pause/resume, simulated media keys:',hadControls)
       await page.click('#play')
       await page.waitForFunction(()=>state.status==='idle' && !state.until)
     }

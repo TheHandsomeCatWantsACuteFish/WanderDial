@@ -7,15 +7,34 @@
   let audio, hls, watch, stable, sleep, attempts = 0, generation = 0
   // Safari grants playback to a specific element. Keep it when changing sources.
   const shared = web ? new Audio() : null
+  let resume, reconcile, explicitPause = false
+  const session = web && navigator.audioSession
+  if (web) {
+    shared.preload = 'none'
+    document.body.append(shared)
+  }
+  function playbackMode(enabled) {
+    if (!session) return
+    try { session.type = enabled ? 'playback' : 'auto' } catch { /* Optional in WebKit. */ }
+  }
   function send(status) {
+    const buffering = status === 'loading' && (state.status === 'live' || state.buffering)
+    if (web) state.buffering = buffering
     state.status = status
     state.switching = status === 'loading' && attempts > 0
     if (desktop || web) window.dispatchEvent(new CustomEvent('tuned', {detail: {...state}}))
     else chrome.runtime.sendMessage({to: 'ui', state, attempts, stallMs: STALL_MS}).catch(() => {})
-    if (navigator.mediaSession) navigator.mediaSession.playbackState = status === 'live' ? 'playing' : 'paused'
+    if (navigator.mediaSession) {
+      try {
+        navigator.mediaSession.playbackState = status === 'live' || state.buffering ? 'playing' :
+          web && (status === 'idle' || status === 'failed') ? 'none' : 'paused'
+      } catch { /* System controls are optional. */ }
+    }
   }
   function clearStream() {
     generation++
+    resume = reconcile = null
+    explicitPause = false
     clearTimeout(watch)
     clearTimeout(stable)
     if (!audio) return
@@ -33,6 +52,7 @@
     useReplacement()
     clearTimeout(sleep)
     state.until = 0
+    if (web) playbackMode(false)
     state.failureId = status === 'failed' ? Date.now() : null
     send(status)
   }
@@ -47,6 +67,29 @@
     clearTimeout(sleep)
     state.until = until
     if (until) sleep = setTimeout(() => stop(), Math.max(0, until - Date.now()))
+  }
+  // A suspended tab may deliver a media event before its expired sleep timeout.
+  function expired() {
+    if (!web || !state.until || Date.now() < state.until) return false
+    stop()
+    return true
+  }
+  // A system pause is reversible. Keep the player, sleep deadline and lock-screen session.
+  function pauseWeb(explicit = false) {
+    if (expired() || !['live','loading','paused'].includes(state.status)) return
+    clearTimeout(watch)
+    clearTimeout(stable)
+    explicitPause ||= explicit
+    if (state.status !== 'paused') send('paused')
+    if (explicit) audio?.pause()
+  }
+  function resumeWeb() {
+    if (expired() || !state.station || ['idle','live','loading'].includes(state.status)) return
+    if (state.status === 'paused' && resume && !audio.error && !audio.ended) return resume()
+    if (state.status === 'failed') state.line = 0
+    state.failureId = null
+    attempts = 0
+    tune()
   }
   function nextStream(stalled) {
     clearStream()
@@ -71,44 +114,57 @@
     }
   }
   function tune() {
+    if (expired()) return
     clearStream()
     const {station, line} = state
     const [url, format] = station.sources[line]
     const a = audio = shared || new Audio()
     const token = generation
     const current = () => token === generation && audio === a
-    if (web) a.muted = !state.volume
+    if (web) {
+      playbackMode(true)
+      a.muted = !state.volume
+    }
     a.volume = state.volume
     send('loading')
     function fail(stalled = false) {
-      if (current()) nextStream(stalled)
+      if (!current() || expired() || state.status === 'paused') return
+      if (web && session?.state === 'interrupted') return pauseWeb()
+      nextStream(stalled)
     }
     // Track actual progress, not network events. A stalled stream may still
     // send manifest updates or repeated waiting/playing events.
     let progressAt = performance.now()
     let position = a.currentTime
-    let started = false
+    let started = false, playAttempt = 0
     function progress() {
-      if (!current() || !started || a.seeking || a.currentTime === position) return
+      if (!current() || expired() || state.status === 'paused' || !started || a.seeking || a.currentTime === position) return
       position = a.currentTime
       progressAt = performance.now()
     }
     function checkProgress() {
-      if (!current()) return
+      if (!current() || expired() || state.status === 'paused') return
+      if (web && (session?.state === 'interrupted' || (started && a.paused && !a.error && !a.ended)))
+        return pauseWeb()
       progress()
       const remaining = STALL_MS - (performance.now() - progressAt)
       if (remaining <= 0) fail(true)
       else watch = setTimeout(checkProgress, remaining)
     }
     function start() {
+      const attempt = ++playAttempt
       if (current()) a.play().catch(error => {
-        if (!current()) return
+        if (!current() || attempt !== playAttempt || expired() || state.status === 'paused') return
+        if (web && (session?.state === 'interrupted' || (error.name === 'AbortError' && a.paused))) return pauseWeb()
         if (web && error.name === 'NotAllowedError') return stop('blocked')
         fail()
       })
     }
     a.onplaying = () => {
-      if (!current()) return
+      if (!current() || expired()) return
+      if (web && explicitPause) return a.pause()
+      if (web && (a.paused || session?.state === 'interrupted')) return pauseWeb()
+      if (state.status === 'paused') resetWatch()
       started = true
       progress()
       send('live')
@@ -116,30 +172,68 @@
       clearTimeout(stable)
       stable = setTimeout(() => { if (current()) attempts = 0 }, 30000)
     }
-    if (web) a.onpause = () => {
-      if (current() && started && a.paused && !a.ended && !a.error) stop()
+    function resetWatch() {
+      clearTimeout(watch)
+      progressAt = performance.now()
+      position = a.currentTime
+      watch = setTimeout(checkProgress, STALL_MS)
+    }
+    if (web) {
+      a.onpause = () => {
+        if (current() && a.paused && !a.ended && !a.error) pauseWeb()
+      }
+      resume = () => {
+        explicitPause = false
+        // A paused live playlist can be minutes behind. Rejoin its current seekable window.
+        try {
+          const seek = a.seekable
+          if (format === 'HLS' && seek.length && seek.end(seek.length-1) - a.currentTime > 12)
+            a.currentTime = Math.max(seek.start(seek.length-1),seek.end(seek.length-1)-3)
+        } catch { /* Window moved while the stream was paused. */ }
+        resetWatch()
+        send('loading')
+        start()
+      }
+      reconcile = () => {
+        if (!current() || expired()) return
+        if (session?.state === 'interrupted') return pauseWeb()
+        if (a.paused && !a.error && !a.ended) return pauseWeb()
+        if (state.status === 'paused') {
+          // Only follow a resume initiated by the OS. Never start audio on focus alone.
+          if (explicitPause || a.paused || a.ended || a.error) return
+          send('loading')
+          if (a.readyState >= 3) a.onplaying()
+        }
+        // Allow a fresh progress sample after WebKit has suspended JavaScript timers.
+        resetWatch()
+      }
     }
     a.onerror = a.onended = () => fail()
     a.ontimeupdate = progress
     a.onwaiting = () => {
-      if (!current()) return
+      if (!current() || expired() || state.status === 'paused') return
       progress()
       clearTimeout(stable)
       if (state.status !== 'loading') send('loading')
     }
     watch = setTimeout(checkProgress, STALL_MS)
-    if (navigator.mediaSession && typeof MediaMetadata !== 'undefined') {
+    if (navigator.mediaSession) {
       try {
         navigator.mediaSession.metadata = new MediaMetadata({title: station.name, artist: 'WanderDial',
-          artwork: [{src: new URL('128.png', location.href).href, sizes: '128x128', type: 'image/png'}]})
-        navigator.mediaSession.setActionHandler('pause', () => stop())
-        navigator.mediaSession.setActionHandler('play', () => {
-          if (state.status === 'failed') state.line = 0
-          state.failureId = null
-          attempts = 0
-          tune()
-        })
-      } catch { /* Playback is still available without system controls. */ }
+          artwork: (web ? [192,512] : [128]).map(size => ({src: new URL(size+'.png',location.href).href,
+            sizes: size+'x'+size,type:'image/png'}))})
+      } catch { /* A missing metadata API should not disable transport controls. */ }
+      const action = (key,handler) => {
+        try { navigator.mediaSession.setActionHandler(key,handler) } catch { /* Unsupported action. */ }
+      }
+      action('pause', web ? () => pauseWeb(true) : () => stop())
+      action('play', web ? resumeWeb : () => {
+        if (state.status === 'failed') state.line = 0
+        state.failureId = null
+        attempts = 0
+        tune()
+      })
+      if (web) action('stop',() => stop())
     }
     if (!/^https?:\/\//i.test(url)) return fail()
     if (format === 'HLS' && !(web && a.canPlayType('application/vnd.apple.mpegurl')) && Hls.isSupported()) {
@@ -199,6 +293,7 @@
         tune()
         break
       case 'stop': stop(); break
+      case 'resume': if (web) resumeWeb(); break
       case 'volume':
         state.volume = c.volume
         if (audio) {
@@ -213,9 +308,14 @@
     }
     return {...state}
   }
-  if (web) document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.until && state.until <= Date.now()) stop()
-  })
+  if (web) {
+    function wake() {
+      if (!expired()) reconcile?.()
+    }
+    session?.addEventListener?.('statechange', wake)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake() })
+    window.addEventListener('pageshow', wake)
+  }
   if (desktop || web) window.radioCommand = command
   else chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id === chrome.runtime.id && msg.to === 'player') reply(command(msg.command))

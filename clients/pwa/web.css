@@ -1,6 +1,7 @@
 /* Standalone layout. Leave the extension popup and Windows UI untouched. */
 :root{--paper:#faf9f4;--ink:#143432;--rust:#b84821;--sheet:#fff;--tint:#edeee7;--muted:#5c716f;--orange:#ff814b;color-scheme:light;-webkit-text-size-adjust:100%}
 body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overscroll-behavior:none}
+audio:not([controls]){display:none}
 button,input,select,summary{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:active{transform:scale(.96)}
 button:disabled{cursor:default}
@@ -37,7 +38,15 @@ select{font-size:14px}
 .row:nth-child(3n) .art::before{background:repeating-linear-gradient(120deg,#ffcb7630 0 4px,transparent 4px 8px)}
 .row.active .art{outline:2px solid var(--orange);outline-offset:2px}
 .row.active .info b{color:var(--rust)}
-dialog{max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
+dialog{max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain;scroll-padding-top:62px}
+dialog input:not([type=checkbox]),.search input{font-size:16px}
+dialog input:not([type=checkbox]){min-height:44px}
+#doneSearch{display:none}
+@media(pointer:coarse){
+  #volume{display:none}
+  select,.filters select{font-size:16px}
+  #close,#dismissFailure{width:44px;height:44px}
+}
 #preferences .web-install{padding:4px 0 12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
 summary{cursor:pointer}
 .web-install summary{font-weight:650;color:var(--rust);line-height:2}
@@ -66,9 +75,9 @@ summary{cursor:pointer}
   nav button.selected{color:var(--rust);background:transparent}
   main{padding:0 var(--gutter);margin:0;min-height:0}
   #deck{border-radius:22px;padding:18px 16px 13px;background-position:right -13px center}
-  #deck::before{background:linear-gradient(92deg,#103d3de8 0%,#103d3d8a 52%,transparent 75%)}
+  #deck::before{background:linear-gradient(92deg,#103d3de8 0%,#103d3d9e 53%,transparent 78%)}
   .now{font-size:12px;letter-spacing:.45px}
-  h2{font-size:clamp(21px,6.15vw,28px);margin:8px 0 5px;max-width:72%}
+  h2{font-size:clamp(21px,6.15vw,28px);margin:8px 0 5px;max-width:72%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;white-space:normal}
   #subtitle{font-size:13px;line-height:1.35}
   .controls,html:lang(en) .controls{justify-content:space-between;margin-top:14px;gap:0}
   .controls button,#sleep{width:13.9%;min-width:0;height:46px;padding:0}
@@ -86,7 +95,7 @@ summary{cursor:pointer}
   .search input::placeholder{font-size:14px}
   .filters{margin:0 0 5px;gap:7px}
   .filters select,#genres button{font-size:14px;border-radius:20px;height:37px;padding:0 13px}
-  .filters select{padding:0 6px 0 10px;max-width:106px;background-color:var(--tint);border-color:transparent}
+  .filters select{padding:0 6px 0 10px;max-width:106px;background-color:var(--tint);border-color:transparent;font-size:16px}
   #genres{gap:6px;min-width:0}
   #genres button:not(.selected){background:var(--tint)}
   #list{margin-inline:-5px;padding-inline:5px}
@@ -98,6 +107,9 @@ summary{cursor:pointer}
   .tag{display:none}
   .row>button:not(.station){width:40px}
   .row>button:last-child{width:38px}
+  .filters:has(#area:not([hidden])){flex-wrap:wrap}
+  .filters:has(#area:not([hidden])) #genres{flex-basis:100%}
+  #region:has(+ #area:not([hidden])),#area:not([hidden]){max-width:calc(50% - 4px);flex:1;min-width:0}
   #toast{bottom:calc(var(--bottom) + env(safe-area-inset-bottom) + 10px)}
   dialog{padding:18px}
   .heading{top:-18px}
@@ -127,7 +139,7 @@ summary{cursor:pointer}
   .search{height:36px}
   .station{padding-block:7px}
 }
-@media(max-height:480px){
+@media(max-height:480px) and (min-width:1025px){
   main{overflow:auto}
   #list{flex:1 0 130px}
   .controls{margin-top:0}
@@ -139,11 +151,83 @@ summary{cursor:pointer}
   #subtitle{display:none}
   h2{max-width:100%;font-size:18px}
 }
-@media(max-height:480px) and (max-width:530px){
-  #deck{display:block}
-  .controls button,#sleep{width:13%}
-  #play{width:40px}
+@media(max-width:530px) and (max-height:530px){
+  main{overflow:hidden}
+  #deck{display:block;padding-block:7px}
+  .controls button,#sleep{width:13%;min-height:40px;height:40px}
+  #play{width:40px;height:40px}
+  h2{font-size:18px;-webkit-line-clamp:1}
+  #subtitle{display:none}
+  .filters:has(#area:not([hidden])){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .filters:has(#area:not([hidden])) #genres{flex:0 0 auto;overflow:visible}
+  #region:has(+ #area:not([hidden])),#area:not([hidden]){flex:none}
 }
+/* In landscape keep the player visible beside the scrollable list, including on a small SE. */
+@media(min-width:531px) and (max-width:1024px) and (max-height:500px){
+  body{--bottom:0px;--edge:clamp(8px,1.5vw,16px);display:grid;grid-template-columns:minmax(216px,40%) minmax(0,1fr);
+    grid-template-rows:48px auto minmax(0,1fr) 52px;column-gap:16px;row-gap:4px;
+    padding:calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + var(--edge))
+      calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + var(--edge))}
+  body:has(.offline-banner:not([hidden])){grid-template-rows:48px auto minmax(0,1fr) 52px auto}
+  .offline-banner{grid-column:1/-1;grid-row:5;margin:0;padding-block:3px}
+  main,aside{display:contents}
+  .brand,html:lang(en) .brand{grid-column:1;grid-row:1;align-self:center;justify-self:start;gap:6px;letter-spacing:0;margin:0;font-size:16px}
+  .brand div{display:block}
+  .brand small{font-size:10px}
+  .brand img,html:lang(en) .brand img{width:30px}
+  .tools{grid-column:1;grid-row:1;display:flex;align-self:center;justify-self:end;margin:0;gap:0}
+  .tools span,header h1,kbd,#volume,#mute,.controls .spacer,.tag{display:none}
+  .tools button{padding:0;width:clamp(34px,5vw,44px);height:44px;justify-content:center}
+  nav,html:lang(en) nav{position:static;grid-column:1;grid-row:4;display:flex;margin:0;gap:0;padding:0;border:none;height:auto;background:none}
+  nav button,html:lang(en) nav button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;font-size:11px;padding:0;gap:3px;min-width:0;color:var(--muted)}
+  nav button.selected{background:transparent;color:var(--rust)}
+  nav .icon{display:block;width:20px;height:20px}
+  #deck{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;justify-content:center;
+    border-radius:18px;padding:8px 10px;background-position:80% 50%;background-size:auto 100%}
+  #deck::before{background:linear-gradient(105deg,#103d3de6 0%,#103d3da6 58%,#103d3d5c)}
+  #deck .now{position:absolute;top:0;left:11px;right:86px;min-height:44px;font-size:11px;gap:5px;letter-spacing:0}
+  #status{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #deck h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;white-space:normal;margin:0 3px;line-height:1.2;max-width:94%;font-size:clamp(18px,2.7vw,25px)}
+  #subtitle{display:block;font-size:12px;margin:6px 3px 0;max-width:96%}
+  #deck .controls{position:absolute;inset:0 6px 6px;margin:0;gap:0;align-items:flex-end;justify-content:space-between;pointer-events:none}
+  #deck .controls button{width:19%;min-height:40px;height:42px;padding:0;pointer-events:auto}
+  #deck #play{height:42px;width:42px}
+  #deck #shuffle,#deck #sleep{position:absolute;top:0;width:40px;height:40px;margin:0}
+  #shuffle{right:38px}
+  #sleep{right:0}
+  .controls .icon{width:20px;height:20px}
+  #sleep span:not(:empty){top:26px}
+  header{grid-column:2;grid-row:1;min-width:0;gap:9px;margin:0}
+  .search{flex:1;min-width:0;height:38px;padding-inline:11px;margin:0}
+  .search input{min-width:0;font-size:16px}
+  .search input::placeholder{font-size:14px}
+  #count{order:1;font-size:12px;margin:0}
+  .filters{grid-column:2;grid-row:2;gap:5px;min-width:0;margin:0}
+  .filters:has(#area:not([hidden])){flex-wrap:wrap}
+  #region:has(+ #area:not([hidden])),#area:not([hidden]){flex:1;min-width:0;max-width:calc(50% - 3px)}
+  .filters select{font-size:16px;max-width:117px;padding-inline:6px;min-width:68px;height:36px}
+  #genres button{font-size:13px;height:36px;padding-inline:11px}
+  #genres{min-width:0}
+  .filters:has(#area:not([hidden])) #genres{flex-basis:100%}
+  #list{grid-column:2;grid-row:3/5;min-width:0;min-height:0;padding:0 0 8px;margin:0}
+  .row{gap:0;padding-inline:2px}
+  .station{padding:7px 0;gap:9px}
+  .info b{font-size:15px}
+  .art{width:37px;height:37px;font-size:13px}
+  .row>button:not(.station){width:37px}
+  @media(max-height:300px){
+    body,body:has(.offline-banner:not([hidden])){grid-template-rows:42px auto minmax(0,1fr) 44px auto;row-gap:2px;column-gap:10px}
+    #deck h2{-webkit-line-clamp:1;font-size:17px}
+    #subtitle{display:none}
+  }
+  @media(max-width:620px){
+    .brand img,html:lang(en) .brand img{width:26px}
+    .brand,html:lang(en) .brand{font-size:14px}
+    #count{display:none}
+    nav button,html:lang(en) nav button{font-size:10px}
+  }
+}
+#deck h2{text-shadow:0 1px 5px #0a292966}
 @media(prefers-color-scheme:dark){
   :root{color-scheme:dark;--paper:#102625;--ink:#f3f2e6;--rust:#ff9460;--muted:#afc3bc;--line:#2c4442;--sheet:#193431;--tint:#233e3b}
   aside{background:#112b29}
@@ -156,3 +240,18 @@ summary{cursor:pointer}
   @media(max-width:735px){nav button.selected{background:transparent}}
 }
 @media(hover:none){.row:hover,.row button:hover,aside button:hover{background:transparent}}
+
+/* Search remains usable above a software keyboard even in a short landscape viewport. */
+body.finding{position:fixed;inset:var(--visible-top) 0 auto;height:var(--visible-height);display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));gap:0}
+body.finding aside,body.finding #deck,body.finding #count,body.finding .filters,body.finding .offline-banner{display:none}
+.finding main{display:flex;flex:1;min-height:0;overflow:hidden;margin:0;padding:0}
+.finding header{display:flex;gap:5px;margin:3px 0;flex:none}
+.finding .search{width:auto;min-width:0;flex:1;margin:0;height:38px}
+.finding #doneSearch{display:flex;color:var(--rust);min-height:44px;font-weight:650}
+.finding #list{flex:1;min-height:0;margin:0;padding:0}
+.typing dialog[open]{top:calc(var(--visible-top) + env(safe-area-inset-top) + 5px);bottom:auto;
+  max-height:calc(var(--visible-height) - env(safe-area-inset-top) - 10px);margin-block:0}
+.typing #toast{bottom:auto;top:calc(var(--visible-top) + var(--visible-height) - 57px)}
+.typing .heading{padding-block:0}
+.typing dialog input{scroll-margin-block:10px}

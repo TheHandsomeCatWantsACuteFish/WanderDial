@@ -50,6 +50,54 @@
       console.warn('Offline cache unavailable',error)
     })
   }
+  // The iOS keyboard can shrink the visual viewport without changing 100dvh.
+  // Keep results and the form inside the visible area without interfering with pinch zoom.
+  const viewport = window.visualViewport
+  const search = $('search')
+  search.enterKeyHint = 'search'
+  const done = node('button','',tr('完成'))
+  done.id = 'doneSearch'
+  done.type = 'button'
+  document.querySelector('header').append(done)
+  let frame, beforeKeyboard = 0
+  function fitKeyboard() {
+    const field = document.activeElement
+    const editing = field === search || field === $('customName') || field === $('url')
+    if (!editing) beforeKeyboard = 0
+    const visible = viewport?.height || innerHeight
+    const keyboard = editing && (!viewport || viewport.scale <= 1.05)
+      && Math.max(beforeKeyboard,innerHeight) - visible > 95
+    const root = document.body
+    root.classList.toggle('typing',keyboard)
+    root.classList.toggle('finding',keyboard && field === search)
+    if (keyboard) {
+      root.style.setProperty('--visible-height',Math.floor(visible)+'px')
+      root.style.setProperty('--visible-top',Math.round(viewport?.offsetTop || 0)+'px')
+    } else {
+      root.style.removeProperty('--visible-height')
+      root.style.removeProperty('--visible-top')
+    }
+  }
+  function scheduleFit() {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(fitKeyboard)
+  }
+  document.addEventListener('focusin',() => {
+    if (!beforeKeyboard) beforeKeyboard = innerHeight
+    scheduleFit()
+  })
+  document.addEventListener('focusout',scheduleFit)
+  window.addEventListener('resize',scheduleFit)
+  viewport?.addEventListener('resize',scheduleFit)
+  viewport?.addEventListener('scroll',scheduleFit)
+  function finishSearch() { search.blur(); fitKeyboard() }
+  done.onclick = finishSearch
+  search.addEventListener('keydown',event => {
+    if (event.key === 'Enter' && !event.isComposing) finishSearch()
+  })
+  list.addEventListener('click',() => { if (document.activeElement === search) finishSearch() })
+  new MutationObserver(() => { done.textContent = tr('完成') })
+    .observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
   if (navigator.mediaSession) {
     for (const [action,id] of [['previoustrack','prev'],['nexttrack','next']]) {
       try { navigator.mediaSession.setActionHandler(action,() => $(id).click()) } catch { /* Optional action. */ }

@@ -45,6 +45,7 @@ jobs:
         run: |
           npm ci --prefix clients --ignore-scripts --no-fund --no-audit
           node clients/test-streams.mjs
+          node clients/test-web-session.mjs
           node clients/build-pwa.mjs
       - name: Read the latest stable release and verify all three packages
         env:
