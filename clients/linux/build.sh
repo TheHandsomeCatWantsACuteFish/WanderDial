@@ -56,6 +56,16 @@ ln -s wanderdial.png "$root/.DirIcon"
 cat > "$root/AppRun" <<'SH'
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
+if command -v unshare >/dev/null && ! unshare --user --map-root-user true 2>/dev/null; then
+  case "$LANG" in
+    zh*) msg="系统限制了用户命名空间，无法启动便携版。请在 Ubuntu 或 Debian 上安装世界之声 DEB 软件包。" ;;
+    *) msg="This system restricts user namespaces. On Ubuntu or Debian, install the WanderDial DEB package instead." ;;
+  esac
+  echo "$msg" >&2
+  if command -v zenity >/dev/null; then zenity --error --title=WanderDial --text="$msg"
+  elif command -v kdialog >/dev/null; then kdialog --error "$msg"; fi
+  exit 1
+fi
 exec "$here/opt/wanderdial/wanderdial" "$@"
 SH
 chmod +x "$root/AppRun"

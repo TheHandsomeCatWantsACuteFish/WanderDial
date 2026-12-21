@@ -4,10 +4,12 @@ cd "$(dirname "$0")/../.."
 version=$(node -p "require('./clients/linux/package.json').version")
 deb="$PWD/out/linux/WanderDial-$version-amd64.deb"
 image="$PWD/out/linux/WanderDial-$version-x86_64.AppImage"
-desktop-file-validate clients/linux/wanderdial.desktop
-[[ $(dpkg-deb -f "$deb" Version) == "$version" ]]
-sudo apt-get install -y "$deb"
-[[ -u /opt/wanderdial/chrome-sandbox ]]
+if [[ $1 == deb ]]; then
+  desktop-file-validate clients/linux/wanderdial.desktop
+  [[ $(dpkg-deb -f "$deb" Version) == "$version" ]]
+  sudo apt-get install -y "$deb"
+  [[ -u /opt/wanderdial/chrome-sandbox ]]
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -16,7 +18,10 @@ check() {
   timeout 75s dbus-run-session -- xvfb-run -a -s '-screen 0 1440x900x24' \
     bash -c 'openbox >/dev/null 2>&1 & exec "$@"' bash "$@" --smoke-test
 }
-echo 'Testing installed DEB'
-check /usr/bin/wanderdial
-echo 'Testing portable AppImage'
-check "$image" --appimage-extract-and-run
+case "$1" in
+  deb) check /usr/bin/wanderdial ;;
+  appimage)
+    chmod +x "$image"
+    check "$image" --appimage-extract-and-run ;;
+  *) exit 2 ;;
+esac

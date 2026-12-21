@@ -32,8 +32,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends squashfs-tools desktop-file-utils xvfb xauth dbus-x11 fonts-noto-cjk openbox ffmpeg
       - name: Build Linux x86-64 packages
         run: bash clients/linux/build.sh
-      - name: Install DEB, launch AppImage and test audio in both
-        run: bash clients/linux/test-packages.sh
+      - name: Install DEB and test playback on Ubuntu 24.04
+        run: bash clients/linux/test-packages.sh deb
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64
@@ -41,8 +41,26 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
-  release:
+  portable:
     needs: linux
+    # Test the unmodified portable package on a desktop with unprivileged user namespaces.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: out/linux
+      - name: Run AppImage without installing the DEB
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth dbus-x11 fonts-noto-cjk openbox ffmpeg libgtk-3-0 libasound2 libnss3 libgbm1 libxss1
+          bash clients/linux/test-packages.sh appimage
+  release:
+    needs: portable
     if: >-
       github.repository == 'TheHandsomeCatWantsACuteFish/WanderDial' &&
       github.ref == 'refs/heads/main' && github.event_name == 'push' &&
