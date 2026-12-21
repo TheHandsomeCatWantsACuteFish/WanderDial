@@ -39,7 +39,7 @@ for(let i=0; i<77; i++) {
   tick.setAttribute('stroke','#ffebc585')
   $('ticks').append(tick)
 }
-if (!webPlayer && location.search === '?popup') {
+if (!webPlayer && (document.body.classList.contains('popup') || location.search === '?popup')) {
   document.body.classList.add('popup')
   $('expand').hidden = false
   $('expand').onclick = () => chrome.tabs.create({url:'index.html'})
@@ -240,9 +240,19 @@ function toggle(s) {
   if (next.length === favorites.length) next.unshift(compact(currentEntry(s)))
   if (!store('favorites',next)) return
   favoriteIds = new Set(next.map(currentId))
+  refreshFavorites()
+}
+function refreshFavorites() {
   reflect(state)
-  if (view === 'favorites') filter()
-  for(const row of list.children) if (row.station) row.querySelector('.fav').classList.toggle('filled',favorite(row.station))
+  if (view === 'favorites') return filterInPlace()
+  for (const row of list.children) {
+    if (row.station) setFavoriteState(row.querySelector('.fav'),row.station)
+  }
+}
+function setFavoriteState(button,station) {
+  const saved = favorite(station)
+  button.classList.toggle('filled',saved)
+  button.setAttribute('aria-pressed',String(saved))
 }
 $('star').onclick = () => toggle(state.station)
 
@@ -273,7 +283,8 @@ function draw(count = 45) {
     button.append(art,info)
     if (s.sources.length>1) button.append(node('span','tag',tr('{n} 条线路',s.sources.length)))
     button.onclick = () => play(s)
-    const fav = node('button',favorite(s) ? 'fav filled' : 'fav')
+    const fav = node('button','fav')
+    setFavoriteState(fav,s)
     icon(fav,'heart',tr('切换收藏'))
     fav.onclick = () => toggle(s)
     const more = node('button','')
@@ -290,7 +301,7 @@ function appendRecent(item) {
   if (item && !recentQueue.some(s => same(s,item))) {
     if (recentQueue.length >= 100) recentQueue.pop()
     recentQueue.push(item)
-    filter()
+    filterInPlace()
   }
 }
 function filter() {
@@ -396,7 +407,7 @@ function lines(s, manage = false) {
     () => play(s,i)])
   if (manage && view === 'custom' && !s.code) options.push([tr('从自建电台中移除'), () => {
     store('custom',read('custom',[]).filter(item => !same(item,s)))
-    filter()
+    filterInPlace()
   }])
   choices(tr('选择播放源'),options)
   $('options').station = s
@@ -507,12 +518,6 @@ function install(data) {
   renderFilters()
 }
 function renderFilters() {
-  // Background refreshes and language changes shouldn't send a listener to the top.
-  const top = list.scrollTop
-  const previousCount = rendered
-  const rowHeight = top && list.firstElementChild?.getBoundingClientRect().height
-  const index = rowHeight ? Math.floor(top / rowHeight) : 0
-  const anchor = top && results[index] ? currentId(results[index]) : null
   const {stations, names} = catalog
   const region = $('region'), area = $('area')
   const before = [region.value,area.value]
@@ -526,6 +531,15 @@ function renderFilters() {
   region.value = before[0]
   area.value = before[1]
   $('summary').textContent = tr('当前目录共 {n} 个电台',stations.length)
+  filterInPlace()
+}
+function filterInPlace() {
+  // Anchor the visible station across catalog, language and saved-list changes.
+  const top = list.scrollTop
+  const previousCount = rendered
+  const rowHeight = top && list.firstElementChild?.getBoundingClientRect().height
+  const index = rowHeight ? Math.floor(top / rowHeight) : 0
+  const anchor = top && results[index] ? currentId(results[index]) : null
   filter()
   if (rowHeight && results.length) {
     const next = anchor ? results.findIndex(s => stationId(s) === anchor) : -1
@@ -557,8 +571,10 @@ function busy(value) {
 async function check(manual, file) {
   if (!catalog || activeRoute || (catalog.manifest.partial && (!manual || catalog.loading))) return
   if (!manual && navigator.onLine === false) return
-  const elapsed = Date.now()-read('attempt',0)
-  if (!manual && (!read('auto',true) || (elapsed >= 0 && elapsed < 86400000))) return
+  const last = read('attempt',0)
+  const elapsed = Date.now()-last
+  const interval = read('updateFailed',false) ? 15*60*1000 : 86400000
+  if (!manual && (!read('auto',true) || (elapsed >= 0 && elapsed < interval))) return
   busy(true)
   const report = route => { activeRoute = route; checked() }
   try {
@@ -568,11 +584,13 @@ async function check(manual, file) {
     if (result) install(result)
     store('lastRoute',activeRoute)
     store('checked',Date.now())
+    if (!file) store('updateFailed',false)
     activeRoute = ''
     checked()
     $('checked').textContent = (result ? tr('已更新。'):tr('已是最新。')) + $('checked').textContent
   } catch (e) {
     console.warn(e)
+    if (!file && navigator.onLine !== false) store('updateFailed',true)
     $('checked').textContent = file ? tr('离线包无效或版本过旧。已保留原目录。') : tr('更新失败，继续使用本机目录。')
   } finally {
     activeRoute = ''
@@ -605,10 +623,10 @@ window.addEventListener('storage', e => {
   const key = e.key.slice(storagePrefix.length)
   if (key === 'route') $('route').value = routeMode()
   if (key === 'auto') $('auto').checked = read('auto',true)
-  if (key === 'favorites') { favoriteIds = favoriteKeys(); reflect(state); filter() }
+  if (key === 'favorites') { favoriteIds = favoriteKeys(); refreshFavorites() }
   if (key === 'volume') { volume = read('volume',0.7); displayVolume() }
   if (view === 'recent' && key === 'recent') appendRecent(read('recent',[])[0])
-  if (view === 'custom' && key === 'custom') filter()
+  if (view === 'custom' && key === 'custom') filterInPlace()
 })
 function startPreview(bundle) {
   catalog = emptyCatalog(bundle.original,true)
@@ -659,7 +677,7 @@ window.addEventListener('online',() => {
   else check(false)
 })
 if (webPlayer) startPreview(webBundle)
-else if (desktop && typeof desktopBundle !== 'undefined') startPreview(desktopBundle)
+else if (typeof packagedBundle !== 'undefined') startPreview(packagedBundle)
 else {
   loadCatalog().then(data => { install(data); check(false) }).catch(e => {
     console.error(e)

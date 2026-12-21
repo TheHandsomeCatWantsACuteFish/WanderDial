@@ -61,11 +61,11 @@ try {
   await page.waitForFunction(() => !catalog.manifest.partial)
   assert.equal(loads,2)
   assert.deepEqual(await page.evaluate(() => [
-    catalog.stations.length === desktopBundle.original.stations && catalog.stations.length > 50000,
+    catalog.stations.length === packagedBundle.original.stations && catalog.stations.length > 50000,
     results.length > 0, $('search').value, state.status, state.station.name,
     read('favorites',[]).length, read('attempt',0)
   ]),[true,true,'Jazz','live',selected[2],1,0])
-  assert.ok(await page.evaluate(() => desktopBundle.starter.every((row,index) =>
+  assert.ok(await page.evaluate(() => packagedBundle.starter.every((row,index) =>
     JSON.stringify(row[5]) === catalog.stations[index].sources && row[0] === catalog.stations[index].name)))
   console.log('Desktop preview, playback, retry after corrupt data, search and favorites passed')
   const positions = await page.evaluate(async () => {
@@ -96,6 +96,22 @@ try {
     window.dispatchEvent(new Event('online'))
     return [checks,read('lastRoute',''),read('attempt',0)>0]
   }),[1,'github',true])
+  assert.deepEqual(await page.evaluate(async () => {
+    let checks = 0
+    updateCatalog = async (_manifest,_mode,report) => {
+      report('github')
+      if (++checks === 1) throw Error('Simulated network timeout')
+    }
+    await check(true)
+    store('attempt',Date.now()-14*60000)
+    await check(false)
+    const throttled = checks
+    store('attempt',Date.now()-15*60000)
+    await check(false)
+    store('attempt',Date.now()-16*60000)
+    await check(false)
+    return [throttled, checks, read('updateFailed',true)]
+  }),[1,2,false])
   assert.deepEqual(errors,[])
   console.log('Desktop scroll anchoring, language switch and offline-to-online update passed')
 } finally { await browser.close() }

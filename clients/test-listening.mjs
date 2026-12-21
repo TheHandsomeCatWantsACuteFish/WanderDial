@@ -36,11 +36,22 @@ try {
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
   const base = 'http://127.0.0.1:'+server.address().port
   const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker',{timeout:12000})
-  const url = new URL('index.html',worker.url()).href
+  const url = new URL('popup.html',worker.url()).href
   const page = await ctx.newPage()
-  await page.addInitScript(() => localStorage.setItem('auto','false'))
+  await page.addInitScript(() => {
+    localStorage.setItem('auto','false')
+    if (sessionStorage.getItem('testedPreview')) return
+    sessionStorage.setItem('testedPreview','1')
+    const resume = new Promise(resolve => { window.releasePack = resolve })
+    const original = window.fetch
+    window.fetch = async (...args) => {
+      if (args[0] === 'stations.pack') await resume
+      return original(...args)
+    }
+  })
   await page.goto(url)
   await page.locator('.station').first().waitFor()
+  assert.deepEqual(await page.evaluate(() => [catalog.manifest.partial,catalog.stations.length]),[true,100])
   await page.evaluate(base => {
     const station = custom('Local FM',base+'/broken')
     station.sources.push([base+'/good','WAV',128])
@@ -55,6 +66,11 @@ try {
   assert.deepEqual(await history(),[['Local FM',1]])
   await page.click('#star')
   const before = hits.length
+  await page.evaluate(() => window.releasePack())
+  await page.waitForFunction(() => !catalog.manifest.partial)
+  assert.deepEqual(await page.evaluate(() => [state.status,state.station.name,state.line]),['live','Local FM',1])
+  assert.deepEqual(await history(),[['Local FM',1]])
+  console.log('Popup playback during catalog load and uninterrupted handover OK')
   await page.locator('.station').first().click()
   await page.waitForTimeout(450)
   assert.equal(hits.length,before)
@@ -64,6 +80,7 @@ try {
   await page.waitForFunction(() => state.status === 'idle')
   await page.reload()
   await page.locator('.station').first().waitFor()
+  await page.waitForFunction(() => !catalog.manifest.partial)
   await page.click('[data-view=favorites]')
   hits.length = 0
   await page.locator('.station').first().click()

@@ -40,10 +40,11 @@ On iPad, use the Share menu in Safari. On desktop, look for the install option i
 
 ## What’s new in 0.1.14
 
-- **Start listening sooner on Windows and Linux.** Tune in to one of 100 built-in stations while the full catalog loads. Search and save favorites right away. Search results fill in automatically.
-- **Keep your place.** The list stays near the same station when you change languages or update the catalog. Retry a failed load or import an offline file. Automatic checks resume when you reconnect.
+- **Android.** Choose from 80 stations on first launch while the app unpacks the catalog. The app reuses the first page on subsequent launches and can rebuild a damaged local copy.
+- **Chrome / Edge.** The popup opens with 100 stations. Listen, search and save favorites while the full catalog loads. Playback continues when the rest of the stations appear.
+- **Keep your place.** The list stays near the same station when you change languages or update the catalog. Android and the extension also keep your place when you remove a favorite or a custom station.
+- **Windows and Linux.** Tune in to one of 100 stations while the full catalog loads. Search results fill in automatically. Retry a failed load or import an offline file.
 - **Linux playback.** HLS data reaches the player as it arrives, and changing stations closes the previous connection.
-- **Other platforms.** The Android and Chrome / Edge packages remain at 0.1.12. No reinstall is needed.
 
 ## Download and install
 
@@ -53,11 +54,11 @@ Upgrading from an earlier release? On Android, install over your existing app. O
 
 | Platform | Release 0.1.14 | Installation |
 | --- | --- | --- |
-| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.12.apk) | Open the APK on your phone and follow the installation prompts. |
+| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14.apk) | Open the APK on your phone and follow the installation prompts. |
 | Windows 10 / 11 x64 | [Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Windows-x64-0.1.14.zip) | Extract the entire archive and run `WanderDial.exe`. Keep the DLLs and the `ui` folder alongside it. |
 | Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-x86_64.AppImage) | Make the portable file executable, then launch it. |
 | Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-amd64.deb) | Install with APT and open WanderDial from the applications menu. |
-| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.12.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
+| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.14.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
 
 [Release notes and source](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.14) · [SHA-256 checksums](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/SHA256SUMS.txt) · [Desktop guide in Chinese](docs/desktop.md)
 
@@ -126,7 +127,7 @@ WanderDial builds its directory from the public [Radio Browser](https://www.radi
 
 [GitHub Actions](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/actions/workflows/catalog.yml) is scheduled to check existing streams and new candidates every Sunday at 19:37 UTC. The checks decode a short audio sample and, for HLS, verify that the live playlist advances. New streams must pass before they enter the catalog. One failed check moves an existing stream down the list. Removal requires repeated failures. See the [catalog maintenance guide in Chinese](docs/updates.md) for the safeguards.
 
-Starting with version 0.1.3, WanderDial checks for updates at most once every 24 hours when you open it or return to it. If the catalog has changed, the client downloads about 6 MB and verifies the new file before switching. If the update fails, the local catalog stays available. **Catalog updates do not require reinstalling WanderDial.** Cached updates to the web player take effect after you close all open player tabs. Other clients require a new download for app upgrades.
+With automatic updates enabled, WanderDial checks when you open or return to it and waits 24 hours after a successful check. If a network request fails, Android and the Chrome / Edge extension can retry the next time you open or return to the player after 15 minutes. You can check manually at any time. If the catalog has changed, the client downloads about 6 MB and verifies the new file before switching. If the update fails, the local catalog stays available. **Catalog updates do not require reinstalling WanderDial.** Cached updates to the web player take effect after you close all open player tabs. Other clients require a new download for app upgrades.
 
 You can check manually, see the last check time, or turn off automatic updates on any platform. On Android, tap **＋** or **WanderDial** at the top, then choose **Station updates**. On Windows, Linux, in the extension or in the web player, open **Settings**.
 

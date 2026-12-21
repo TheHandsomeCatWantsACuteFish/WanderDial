@@ -93,16 +93,25 @@ class SiteTest(unittest.TestCase):
             with patch.dict(asset, state="new"), self.assertRaisesRegex(ValueError, "not uploaded"):
                 build.downloads(self.release, self.folder)
 
-    def test_desktop_release_requires_the_new_windows_zip(self):
-        self.make_release("0.1.14", "0.1.12")
-        with self.assertRaisesRegex(ValueError, "WanderDial-Windows-x64-0.1.14.zip"):
-            build.downloads(self.release, self.folder)
+    def test_014_requires_matching_android_windows_and_extension(self):
         self.make_release("0.1.14", "0.1.12", windows="0.1.14")
+        with self.assertRaisesRegex(ValueError, "WanderDial-0.1.14.apk"):
+            build.downloads(self.release, self.folder)
+        self.make_release("0.1.14", "0.1.14")
         version, files, _ = build.downloads(self.release, self.folder)
         self.assertEqual(version, "0.1.14")
         self.assertEqual(len(files), 5)
-        self.assertTrue(files[1][0].endswith("WanderDial-Windows-x64-0.1.14.zip"))
-        self.assertTrue(files[2][0].endswith("WanderDial-Chrome-Edge-0.1.12.zip"))
+        for asset in self.release["assets"][:3]:
+            with self.subTest(asset=asset["name"]), patch.dict(asset, state="new"), \
+                    self.assertRaisesRegex(ValueError, "not uploaded"):
+                build.downloads(self.release, self.folder)
+        with patch.object(build, "OUT", self.folder / "site"):
+            for lang, path in (("zh", "index.html"), ("en", "en/index.html")):
+                build.render(lang, *build.downloads(self.release, self.folder))
+                page = (build.OUT / path).read_text(encoding="utf-8")
+                self.assertNotIn("0.1.12", page)
+                for url, _, _ in files:
+                    self.assertIn(f'href="{url}"', page)
 
     def test_skip_previews_and_station_catalog(self):
         for changes in [dict(draft=True), dict(prerelease=True), dict(tag_name="catalog-v1")]:

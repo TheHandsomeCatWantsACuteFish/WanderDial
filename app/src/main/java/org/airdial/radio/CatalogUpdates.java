@@ -41,7 +41,9 @@ final class CatalogUpdates {
 
     boolean due(long now) {
         long last = prefs.getLong("lastAttempt", 0);
-        return auto() && (last == 0 || now < last || now - last >= DAY);
+        // A failed request should not postpone the next check for a whole day.
+        long delay = last > prefs.getLong("checked", 0) ? TimeUnit.MINUTES.toMillis(15) : DAY;
+        return auto() && (last == 0 || now < last || now - last >= delay);
     }
 
     String digest() {

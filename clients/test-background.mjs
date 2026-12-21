@@ -23,8 +23,10 @@ try {
   const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker',{timeout:12000})
   const page = await ctx.newPage()
   await page.addInitScript(() => localStorage.setItem('auto','false'))
-  await page.goto(new URL('index.html?popup',worker.url()).href)
+  await page.goto(new URL('popup.html',worker.url()).href)
   await page.locator('.station').first().waitFor()
+  assert.ok(await page.evaluate(() => document.body.classList.contains('popup')))
+  assert.ok(await page.locator('#expand').isVisible())
   const tune = name => page.evaluate(({base,name}) => {
     const s = custom(name,base+name+'0.mp3')
     for (let i=1;i<8;i++) s.sources.push([base+name+i+'.mp3','MP3',0])

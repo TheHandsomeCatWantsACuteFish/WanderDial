@@ -19,6 +19,7 @@ try {
     const tab = await ctx.newPage()
     await tab.goto(url)
     await tab.locator('.station').first().waitFor({timeout:12000})
+    await tab.waitForFunction(() => !catalog.manifest.partial)
     return tab
   }
   const page = await open()
@@ -32,6 +33,7 @@ try {
   })
   await page.reload()
   await page.locator('.station').first().waitFor()
+  await page.waitForFunction(() => !catalog.manifest.partial)
   await page.click('[data-view=favorites]')
   assert.deepEqual(await page.locator('.info b').allTextContents(),['A','C'])
   assert.equal(await page.locator('#volume').inputValue(),'70')
@@ -127,6 +129,7 @@ try {
   assert.deepEqual(bad,[])
   await page.reload()
   await page.locator('.station').first().waitFor()
+  await page.waitForFunction(() => !catalog.manifest.partial)
   assert.equal(await page.evaluate(() => catalog.manifest.revision),versionBefore+3)
   // All online requests below are simulated inside the offline browser.
   await page.click('#settings')
@@ -170,6 +173,7 @@ try {
   await page.selectOption('#route','cdn')
   await page.reload()
   await page.locator('.station').first().waitFor()
+  await page.waitForFunction(() => !catalog.manifest.partial)
   await page.click('#settings')
   assert.equal(await page.locator('#route').inputValue(),'cdn')
   await page.selectOption('#language','zh')

@@ -5,8 +5,10 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import org.json.JSONException;
+import org.json.JSONArray;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
 
@@ -20,6 +22,21 @@ final class Catalog implements AutoCloseable {
 
     Catalog(Context context) {
         file = new File(context.getNoBackupFilesDir(), "stations.db");
+    }
+
+    List<Station> starter(Context context) {
+        if (file.isFile() || new CatalogUpdates(context).cached() != null) return Collections.emptyList();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                context.getAssets().open("starter.txt"), StandardCharsets.UTF_8))) {
+            if (!BuildConfig.CATALOG_SHA.equals(reader.readLine())) return Collections.emptyList();
+            List<Station> page = new ArrayList<>();
+            String line;
+            while (page.size() < PAGE && (line = reader.readLine()) != null)
+                page.add(Station.from(new JSONArray(line)));
+            return page;
+        } catch (IOException | JSONException e) {
+            return Collections.emptyList(); // The full database is still usable.
+        }
     }
 
     void open(Context context) throws Exception {
@@ -38,22 +55,29 @@ final class Catalog implements AutoCloseable {
                 context.getPackageManager()
                         .getPackageInfo(context.getPackageName(), 0)
                         .lastUpdateTime;
-        if (!file.isFile() || (stamp != 0 && file.lastModified() != stamp)) {
-            File temp = File.createTempFile("snapshot", ".part", file.getParentFile());
+        if (file.isFile() && (stamp == 0 || file.lastModified() == stamp)) {
             try {
-                try (InputStream input =
-                                new GZIPInputStream(
-                                        context.getAssets().open("stations.pack"), 65536);
-                        OutputStream out = new FileOutputStream(temp)) {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = input.read(buf)) != -1) out.write(buf, 0, n);
-                }
-                if (stamp != 0) temp.setLastModified(stamp);
-                if (!temp.renameTo(file)) throw new IOException("Cannot publish the directory");
-            } finally {
-                if (temp.exists()) temp.delete();
+                read(file);
+                return;
+            } catch (RuntimeException broken) {
+                // A matching timestamp doesn't guarantee a usable local copy.
+                close();
             }
+        }
+        File temp = File.createTempFile("snapshot", ".part", file.getParentFile());
+        try {
+            try (InputStream input =
+                            new GZIPInputStream(
+                                    context.getAssets().open("stations.pack"), 65536);
+                    OutputStream out = new FileOutputStream(temp)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = input.read(buf)) != -1) out.write(buf, 0, n);
+            }
+            if (stamp != 0) temp.setLastModified(stamp);
+            if (!temp.renameTo(file)) throw new IOException("Cannot publish the directory");
+        } finally {
+            if (temp.exists()) temp.delete();
         }
         read(file);
     }
@@ -116,16 +140,21 @@ final class Catalog implements AutoCloseable {
 
     List<Station> page(String region, String area, String genre, String query, int offset)
             throws JSONException {
-        return select(region, area, genre, query, offset, null, 0);
+        return page(region, area, genre, query, offset, PAGE);
+    }
+
+    List<Station> page(String region, String area, String genre, String query, int offset, int limit)
+            throws JSONException {
+        return select(region, area, genre, query, offset, limit, null, 0);
     }
 
     Station neighbor(String region, String area, String genre, String query, Station anchor, int direction)
             throws JSONException {
-        List<Station> result = select(region, area, genre, query, 0, anchor, direction);
+        List<Station> result = select(region, area, genre, query, 0, PAGE, anchor, direction);
         return result.isEmpty() ? null : result.get(0);
     }
 
-    private List<Station> select(String region, String area, String genre, String query, int offset,
+    private List<Station> select(String region, String area, String genre, String query, int offset, int limit,
             Station anchor, int direction) throws JSONException {
         ArrayList<String> args = new ArrayList<>();
         StringBuilder sql = new StringBuilder(" FROM stations WHERE 1");
@@ -189,7 +218,7 @@ final class Catalog implements AutoCloseable {
             sql.append(order);
         } else if (offset < 0) sql.append(" ORDER BY random() LIMIT 1");
         else
-            sql.append(" ORDER BY rowid LIMIT ").append(PAGE + 1).append(" OFFSET ").append(offset);
+            sql.append(" ORDER BY rowid LIMIT ").append(limit + 1).append(" OFFSET ").append(offset);
         return readStations(sql.toString(), args);
     }
 

@@ -2,6 +2,7 @@
 import argparse
 import collections
 import gzip
+import hashlib
 import http.client
 import ipaddress
 import json
@@ -162,6 +163,15 @@ def quality(source):
     host = urllib.parse.urlsplit(url).hostname
     return (url.startswith("https:"), host.endswith((".cnr.cn", ".rbc.cn", ".radiofrance.fr")),
             fmt == "HLS", min(rate, 320))
+
+
+def write_starter(db,pack):
+    """Android can display the first page while extracting a new SQLite snapshot."""
+    rows = [[name,code,area,genre,json.loads(sources)] for name,code,area,genre,sources in
+            db.execute("SELECT name,code,area,genre,sources FROM stations ORDER BY rowid LIMIT 80")]
+    lines = [hashlib.sha256(pack.read_bytes()).hexdigest()]
+    lines.extend(json.dumps(row,ensure_ascii=False,separators=(',',':')) for row in rows)
+    pack.with_name('starter.txt').write_text('\n'.join(lines)+'\n', encoding='utf8', newline='\n')
 
 
 def create(rows, output=OUTPUT):

@@ -14,6 +14,7 @@
     <string name="catalog_kept">新列表暂时无法打开，已保留当前列表</string>
     <string name="catalog_retry">电台目录加载失败，请检查剩余空间后点此重试</string>
     <string name="loading">正在准备电台…</string>
+    <string name="starter_loading">加载更多…</string>
     <string name="shuffle">随机听</string>
     <string name="about">关于世界之声</string>
     <string name="search">搜索电台</string>

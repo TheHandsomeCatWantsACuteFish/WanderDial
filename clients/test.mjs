@@ -22,6 +22,7 @@ try {
     if (popup) await p.setViewportSize({width:420,height:574})
     await p.goto(origin + (popup ? 'popup.html':'index.html'))
     await p.locator('.station').first().waitFor({timeout:10000})
+    await p.waitForFunction(() => !catalog.manifest.partial)
     return p
   }
   let p = await open()

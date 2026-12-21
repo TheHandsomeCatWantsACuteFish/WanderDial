@@ -15,6 +15,7 @@ try {
   const page = await ctx.newPage()
   await page.goto(new URL('index.html', worker.url()).href)
   await page.locator('.station').first().waitFor()
+  await page.waitForFunction(() => !catalog.manifest.partial)
   for (const language of ['zh','en']) {
     await page.evaluate(language => {
       store(pref,language)
@@ -60,6 +61,23 @@ try {
   assert.deepEqual(await page.locator('.info b').allTextContents(),['example.org','Radio'])
   assert.equal(await file.inputValue(),'')
   console.log('Scrollable dialog header, M3U deduplication and station labels OK')
+
+  const retained = await page.evaluate(() => {
+    const saved = Array.from({length:120},(_,i) => custom('Station '+i,'https://example.org/'+i))
+    store('favorites',saved)
+    favoriteIds = favoriteKeys()
+    selectView('favorites')
+    draw(75)
+    const height = list.firstElementChild.getBoundingClientRect().height
+    list.scrollTop = 60*height+10
+    const top = list.scrollTop
+    const heart = list.children[61].querySelector('.fav')
+    const pressed = heart.getAttribute('aria-pressed')
+    heart.click()
+    return [top > 0, list.scrollTop === top, pressed, results.length, results[60].name, results[61].name]
+  })
+  assert.deepEqual(retained,[true,true,'true',119,'Station 60','Station 62'])
+  console.log('Removing a favorite below the first page preserves the scroll position')
 
   // Simulate a delayed player response. Consecutive skips must advance from
   // the most recent request even when the first response hasn't arrived yet.

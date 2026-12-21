@@ -32,11 +32,10 @@ def downloads(release, directory):
             digest, name = row.split()
             sums[name] = digest
     version = tag[1:]
-    # Desktop releases keep the original signed APK and browser extension.
-    other = "0.1.12" if version in ("0.1.13", "0.1.14") else version
-    windows = "0.1.12" if version == "0.1.13" else version
-    names = [f"WanderDial-{other}.apk", f"WanderDial-Windows-x64-{windows}.zip",
-             f"WanderDial-Chrome-Edge-{other}.zip"]
+    # Only the first Linux release reused all three packages from 0.1.12.
+    shared = "0.1.12" if version == "0.1.13" else version
+    names = [f"WanderDial-{shared}.apk", f"WanderDial-Windows-x64-{shared}.zip",
+             f"WanderDial-Chrome-Edge-{shared}.zip"]
     if tuple(map(int, version.split("."))) >= (0, 1, 13):
         names += [f"WanderDial-{version}-x86_64.AppImage", f"WanderDial-{version}-amd64.deb"]
     prefix = f"{REPO}/releases/download/{tag}/"

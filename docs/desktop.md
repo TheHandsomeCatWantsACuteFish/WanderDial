@@ -7,7 +7,7 @@
 
 ## 先听后加载
 
-Windows 和 Linux 版打开时先显示 100 个内置电台。此时可以收听、搜索和收藏，完整目录加载完成后会自动补全搜索结果。加载失败时，可点击「重试加载」，也可以在「设置与更新」中导入离线包。
+Windows、Linux 和 Chrome / Edge 扩展打开时先显示 100 个内置电台。此时可以收听、搜索和收藏，完整目录加载完成后会自动补全搜索结果。加载失败时，可点击「重试加载」，也可以在「设置与更新」中导入离线包。
 
 ## Windows 便携版
 
@@ -40,7 +40,7 @@ chmod +x WanderDial-0.1.14-x86_64.AppImage
 
 建议使用最新的桌面浏览器，扩展使用 Manifest V3、后台音频页面和 Chrome 116 起提供的上下文查询接口。
 
-1. 下载 `WanderDial-Chrome-Edge-0.1.12.zip`，解压到准备长期保留的文件夹。
+1. 下载 [WanderDial-Chrome-Edge-0.1.14.zip](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.14.zip)，解压到准备长期保留的文件夹。
 2. 在 Chrome 地址栏打开 `chrome://extensions`，或在 Edge 地址栏打开 `edge://extensions`。
 3. 启用「开发者模式」，点击「加载已解压的扩展程序」或「加载解压缩的扩展」，选中**直接包含 manifest.json 的文件夹**。
 4. 在扩展菜单中固定「世界之声」。点击图标收听，关闭弹窗后可以继续播放。右上角的展开按钮可打开完整播放器。要停止播放，点播放器中的方形停止键。

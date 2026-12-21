@@ -95,6 +95,7 @@ final class Station {
     }
 
     boolean matches(String search) {
+        if (search.isEmpty()) return true;
         Language.RegionLabel fixed = Language.RegionLabel.find(code, area);
         String text =
                 (name + " " + Language.aliases(area) + " " + code + " " + Language.aliases(genre)

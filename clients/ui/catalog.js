@@ -175,7 +175,7 @@ async function unpack(bytes, manifest) {
     let slice = performance.now()
     while (stmt.step()) {
       // Don't hold up audio controls and search while a large catalog is being decoded.
-      if (desktop && total % 256 === 0 && performance.now() - slice >= 10) {
+      if (!webPlayer && total % 256 === 0 && performance.now() - slice >= 10) {
         await yieldToControls()
         slice = performance.now()
       }

@@ -186,6 +186,51 @@ public class RadioTest {
     }
 
     @Test
+    public void failedCheckDoesNotUseTheDailyUpdateWindow() throws Exception {
+        CatalogUpdates updates = new CatalogUpdates(app);
+        updates.prefs.edit().putBoolean("auto", true).commit();
+        AtomicInteger calls = new AtomicInteger();
+        CatalogUpdates.Fetch unavailable = file -> {
+            calls.incrementAndGet();
+            throw new IOException("offline");
+        };
+        try {
+            updates.check(unavailable,unavailable,false);
+            fail("Offline update should fail");
+        } catch (IOException expected) { }
+        assertEquals(2,calls.get());
+        long attempt = updates.prefs.getLong("lastAttempt",0);
+        assertFalse(updates.due(attempt + 14 * 60_000));
+        assertTrue(updates.due(attempt + 15 * 60_000));
+        assertFalse(updates.check(unavailable,unavailable,false));
+        assertEquals(2,calls.get());
+    }
+
+    @Test
+    public void starterMatchesFirstPageAndDamagedExtractionIsRecovered() throws Exception {
+        File copy = new File(app.getNoBackupFilesDir(),"stations.db");
+        try (Catalog db = new Catalog(app)) {
+            List<Station> preview = db.starter(app);
+            assertEquals(Catalog.PAGE,preview.size());
+            db.open(app);
+            List<Station> page = db.page("","","","",0);
+            for (int i = 0; i < Catalog.PAGE; i++)
+                assertEquals(page.get(i).json().toString(),preview.get(i).json().toString());
+            assertTrue(db.starter(app).isEmpty());
+        }
+        long stamp = copy.lastModified();
+        try (FileOutputStream damaged = new FileOutputStream(copy)) {
+            damaged.write(new byte[512]);
+        }
+        assertTrue(copy.setLastModified(stamp));
+        try (Catalog db = new Catalog(app)) {
+            db.open(app);
+            assertTrue(db.count > 50_000);
+            assertEquals("CNR-3 音乐之声",db.page("","","","",0).get(0).name);
+        }
+    }
+
+    @Test
     public void snapshotSearchAndPaging() throws Exception {
         try (Catalog catalog = new Catalog(app)) {
             catalog.open(app);
@@ -585,6 +630,82 @@ public class RadioTest {
             }
         }
         return null;
+    }
+
+    private static ListView stationList(View view) {
+        if (view instanceof ListView list) return list;
+        if (view instanceof ViewGroup group) {
+            for (int i=0;i<group.getChildCount();i++) {
+                ListView list = stationList(group.getChildAt(i));
+                if (list != null) return list;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    public void removingAFavoriteKeepsTheVisibleStation() {
+        Library saved = new Library(app);
+        for (int i = 0; i < 30; i++)
+            saved.like(Station.custom("Local " + i, "https://example.org/" + i));
+        android.os.Bundle state = new android.os.Bundle();
+        state.putInt("tab", 1);
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup(state)) {
+            MainActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            ListView list = stationList(root);
+            frame(root, 1179, 2556);
+            list.setSelectionFromTop(12, -15);
+            frame(root, 1179, 2556);
+            Station anchor = (Station) list.getItemAtPosition(12);
+            Station removed = (Station) list.getItemAtPosition(13);
+            button(list, activity.getString(R.string.unlike_name, removed.name)).performClick();
+            frame(root, 1179, 2556);
+            assertEquals(29, list.getCount());
+            assertEquals(anchor.id(), ((Station)list.getItemAtPosition(list.getFirstVisiblePosition())).id());
+            assertEquals(-15, list.getChildAt(0).getTop());
+        }
+    }
+
+    @Test
+    public void recreationKeepsTheVisibleStationBeyondPageOne() throws Exception {
+        try (Catalog db = new Catalog(app)) { db.open(app); }
+        android.os.Bundle saved = new android.os.Bundle();
+        String expected;
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            View root = controller.get().findViewById(android.R.id.content);
+            ListView list = stationList(root);
+            for (int i=0;i<150 && list.getCount() < 2*Catalog.PAGE;i++) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(25));
+                frame(root,1179,2556);
+                if (list.getCount() == Catalog.PAGE && list.getChildCount() > 0) {
+                    list.setSelectionFromTop(Catalog.PAGE - 8, 0);
+                    frame(root,1179,2556);
+                    // Robolectric stores the scroll listener without dispatching framework events.
+                    shadowOf(list).getOnScrollListener().onScroll(list, list.getFirstVisiblePosition(),
+                            list.getChildCount(), list.getCount());
+                }
+                Thread.sleep(12);
+            }
+            assertTrue(list.getCount() >= Catalog.PAGE * 2);
+            list.setSelectionFromTop(98,-14);
+            frame(root,1179,2556);
+            assertEquals(98,list.getFirstVisiblePosition());
+            expected = ((Station)list.getItemAtPosition(98)).id();
+            controller.saveInstanceState(saved);
+        }
+        Language.set(app,"en");
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup(saved)) {
+            View root = controller.get().findViewById(android.R.id.content);
+            ListView list = stationList(root);
+            for (int i=0;i<150 && list.getFirstVisiblePosition()!=98;i++) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(25));
+                frame(root,1179,2556);
+                Thread.sleep(12);
+            }
+            assertEquals(98,list.getFirstVisiblePosition());
+            assertEquals(expected,((Station)list.getItemAtPosition(list.getFirstVisiblePosition())).id());
+        }
     }
 
     private static void frame(View view, int w, int h) {

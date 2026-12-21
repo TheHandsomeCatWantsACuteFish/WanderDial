@@ -19,7 +19,7 @@ if (!read('ui/catalog.js', 'utf8').includes(createHash('sha256').update(packed).
   throw Error('Update bundled SHA-256 and revision in catalog.js')
 if (JSON.parse(read('ui/manifest.json')).version !== ver) throw Error('Check version')
 for (const dir of [ext, win, work]) mkdirSync(dir, {recursive: true})
-// Desktop users can tune in before SQLite finishes indexing the full catalog.
+// Both the desktop and extension players can start before SQLite finishes indexing.
 // Preserve the exact station order and all routes, including HTTP and HLS.
 const SQL = await initSqlJs()
 const db = new SQL.Database(gunzipSync(packed))
@@ -28,7 +28,7 @@ const [stations,streams] = db.exec('SELECT count(*), sum(json_array_length(sourc
 db.close()
 for (const row of starter) row[5] = JSON.parse(row[5])
 const preview = {starter,original:{stations,streams,bytes:packed.length}}
-write(win + '/starter.js','const desktopBundle = ' + JSON.stringify(preview) + '\n')
+for (const dir of [win,ext]) write(dir + '/starter.js','const packagedBundle = ' + JSON.stringify(preview) + '\n')
 const logo = read('logo.svg')
 for (const size of [16,32,48,128,256]) {
   const png = new Resvg(logo, {fitTo: {mode:'width', value:size}}).render().asPng()
@@ -49,10 +49,13 @@ for (const dir of [ext, win]) {
   for (const file of ['style.css','language.js','player.js','catalog.js','app.js']) copy('ui/' + file, file)
   if (dir === ext) {
     cpSync('ui/_locales',dir + '/_locales',{recursive:true})
-    for (const file of ['manifest.json','worker.js','audio.html','popup.html','popup.js']) copy('ui/' + file, file)
+    for (const file of ['manifest.json','worker.js','audio.html']) copy('ui/' + file, file)
   }
-  write(dir + '/index.html', dir === ext ? css.replace('<!--audio-->','') :
-    css.replace('<!--audio-->','<script src="starter.js"></script><script src="hls.min.js"></script><script src="player.js"></script>'))
+  const html = css.replace('<!--audio-->','<script src="starter.js"></script>' +
+    (dir === win ? '<script src="hls.min.js"></script><script src="player.js"></script>' : ''))
+  write(dir + '/index.html',html)
+  // No second navigation or white redirect page when opening the toolbar popup.
+  if (dir === ext) write(dir + '/popup.html',html.replace('<body>', '<body class="popup">'))
   for (const [name, files] of Object.entries({'hls.js':['dist/hls.min.js'], 'js-sha256':['build/sha256.min.js'],
     'sql.js':['dist/sql-wasm.js','dist/sql-wasm.wasm']})) {
     const path = 'node_modules/' + name + '/'

@@ -2,6 +2,7 @@
 import argparse, collections, csv, gzip, json, sqlite3, statistics
 from pathlib import Path
 from urllib.parse import urlsplit
+from catalog import OUTPUT, write_starter
 from filter_cn import report_line,verdict
 from probe_cn import logs
 from probe_world import sequence_advanced
@@ -182,6 +183,8 @@ def write_database(db,pack,output,aliases,positions,clusters):
     temp=pack.with_suffix('.tmp')
     temp.write_bytes(gzip.compress(db.serialize(),compresslevel=6,mtime=0))
     temp.replace(pack)
+    if pack.resolve() == OUTPUT:
+        write_starter(db,pack)
 
 def write_report(path,summary,data,history,output,positions,final,excluded):
     from babel import Locale

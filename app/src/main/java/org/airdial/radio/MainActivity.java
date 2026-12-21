@@ -12,6 +12,9 @@ import android.graphics.*;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.*;
 import android.text.*;
@@ -31,8 +34,21 @@ public final class MainActivity extends Activity {
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private CatalogUpdates updates;
     private boolean checking, awaitingCatalog;
+    private ConnectivityManager connectivity;
+    private boolean watchingNetwork;
+    private final ConnectivityManager.NetworkCallback networkChanges =
+            new ConnectivityManager.NetworkCallback() {
+                @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    if (watchingNetwork && ready && !awaitingCatalog && !closed
+                            && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+                        checkCatalog(false);
+                }
+            };
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Station> rows = new ArrayList<>();
+    private List<Station> firstPage = Collections.emptyList();
+    private int restoreIndex = -1, restoreTop;
+    private String restoreId;
     private String[] tabs;
     private final Icon[] tabIcons = new Icon[4];
     private final TextView[] tabTitles = new TextView[4];
@@ -124,6 +140,7 @@ public final class MainActivity extends Activity {
                 getString(R.string.recent), getString(R.string.custom)};
         library = new Library(this);
         updates = new CatalogUpdates(getApplicationContext());
+        connectivity = getSystemService(ConnectivityManager.class);
         catalog = new Catalog(this);
         if (!library.recent.isEmpty()) selected = library.recent.get(0);
         if (state != null) {
@@ -134,7 +151,7 @@ public final class MainActivity extends Activity {
             query = state.getString("query", "");
         }
         buildUi();
-        if (!query.isEmpty()) {
+        if (!query.isEmpty() || (state != null && state.getBoolean("searching"))) {
             showSearch(true);
             search.setText(query);
         }
@@ -143,7 +160,12 @@ public final class MainActivity extends Activity {
                     .registerOnBackInvokedCallback(
                             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
-        refresh();
+        if (state != null) {
+            restoreIndex = state.getInt("scrollIndex", -1);
+            restoreTop = state.getInt("scrollTop");
+            restoreId = state.getString("scrollId");
+        }
+        refresh(true);
         openCatalog();
     }
 
@@ -159,8 +181,18 @@ public final class MainActivity extends Activity {
         io.execute(
                 () -> {
                     try {
+                        if (!updating) {
+                            List<Station> starter = fresh.starter(getApplicationContext());
+                            if (!starter.isEmpty()) main.post(() -> {
+                                if (closed || ready || tab != 0 || !unfiltered()) return;
+                                firstPage = starter;
+                                if (selected == null) selected = starter.get(0);
+                                refresh(true);
+                            });
+                        }
                         fresh.open(getApplicationContext());
-                        Station first = fresh.page("", "", "", "", 0).get(0);
+                        List<Station> page = fresh.page("", "", "", "", 0);
+                        Station first = page.get(0);
                         Map<String, Station> replacements = fresh.replacements(saved);
                         main.post(
                                 () -> {
@@ -173,6 +205,7 @@ public final class MainActivity extends Activity {
                                     io.execute(old::close);
                                     if (!region.isEmpty() && !fresh.regions.containsKey(region)) region = "";
                                     if (!province.isEmpty() && !fresh.provinces.containsKey(province)) province = "";
+                                    firstPage = page;
                                     ready = true;
                                     fallback = first;
                                     library.refreshCatalog(replacements);
@@ -183,7 +216,7 @@ public final class MainActivity extends Activity {
                                         selected = replacements.getOrDefault(selected.catalogKey(), selected);
                                     }
                                     if (selected == null) selected = first;
-                                    refresh();
+                                    refresh(true);
                                     if (updating) {
                                         checking = false;
                                         toast(getResources().getQuantityString(R.plurals.catalog_updated, fresh.count, fresh.count));
@@ -199,6 +232,8 @@ public final class MainActivity extends Activity {
                                         toast(getString(R.string.catalog_kept));
                                         return;
                                     }
+                                    firstPage = Collections.emptyList();
+                                    if (tab == 0) refresh();
                                     empty.setText(getString(R.string.catalog_retry));
                                     empty.setOnClickListener(
                                             v -> {
@@ -214,6 +249,13 @@ public final class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        boolean pending = restoreIndex >= 0;
+        if (!pending) rememberPosition();
+        out.putInt("scrollIndex", restoreIndex);
+        out.putInt("scrollTop", restoreTop);
+        out.putString("scrollId", restoreId);
+        if (!pending) restoreIndex = -1;
+        out.putBoolean("searching", searching);
         out.putInt("tab", tab);
         out.putString("region", region);
         out.putString("province", province);
@@ -224,6 +266,14 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (connectivity != null && !watchingNetwork) {
+            try {
+                connectivity.registerDefaultNetworkCallback(networkChanges, main);
+                watchingNetwork = true;
+            } catch (RuntimeException unavailable) {
+                // Foreground checks and manual updates still work without a callback.
+            }
+        }
         if (ready && !awaitingCatalog) checkCatalog(false);
         bound =
                 bindService(
@@ -248,6 +298,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
+        if (watchingNetwork) {
+            watchingNetwork = false;
+            connectivity.unregisterNetworkCallback(networkChanges);
+        }
         cancelNavigation();
         main.removeCallbacks(timerTick);
         if (service != null) service.observer = null;
@@ -433,7 +487,10 @@ public final class MainActivity extends Activity {
         list.setOnScrollListener(
                 new AbsListView.OnScrollListener() {
                     public void onScrollStateChanged(AbsListView view, int state) {
-                        if (state == SCROLL_STATE_TOUCH_SCROLL && searching) keyboard(false);
+                        if (state == SCROLL_STATE_TOUCH_SCROLL) {
+                            restoreIndex = -1;
+                            if (searching) keyboard(false);
+                        }
                     }
 
                     public void onScroll(AbsListView v, int first, int visible, int total) {
@@ -684,7 +741,45 @@ public final class MainActivity extends Activity {
         else refresh();
     }
 
+    private boolean unfiltered() {
+        return region.isEmpty() && province.isEmpty() && genre.isEmpty() && query.isEmpty();
+    }
+
+    private void rememberPosition() {
+        int first = list.getFirstVisiblePosition();
+        if (first < 0 || first >= rows.size() || list.getChildCount() == 0) return;
+        restoreIndex = first;
+        restoreTop = list.getChildAt(0).getTop() - list.getPaddingTop();
+        restoreId = rows.get(first).id();
+    }
+
+    private void restorePosition() {
+        if (restoreIndex < 0 || loading || rows.isEmpty()) return;
+        if (tab == 0 && !ready && restoreIndex >= rows.size()) return;
+        if (hasMore && restoreIndex + 10 >= rows.size()) {
+            loadPage(false);
+            return;
+        }
+        int pos = Math.min(restoreIndex, rows.size() - 1);
+        if (restoreIndex > 0 && !rows.get(pos).id().equals(restoreId)) {
+            for (int i = 0; i < rows.size(); i++) {
+                if (rows.get(i).id().equals(restoreId)) {
+                    pos = i;
+                    break;
+                }
+            }
+        }
+        list.setSelectionFromTop(pos, restoreTop);
+        restoreIndex = -1;
+    }
+
     private void refresh() {
+        refresh(false);
+    }
+
+    private void refresh(boolean preservePosition) {
+        if (!preservePosition) restoreIndex = -1;
+        else if (restoreIndex < 0) rememberPosition();
         cancelNavigation();
         main.removeCallbacks(delayedRefresh);
         generation++;
@@ -725,7 +820,12 @@ public final class MainActivity extends Activity {
                                             : Integer.valueOf(catalog.count);
                     if (n != null) count.setText(String.format(Locale.US, "%,d", n));
                 }
-                loadPage(false);
+                if (!unfiltered()) loadPage(false);
+            }
+            if (unfiltered() && !firstPage.isEmpty()) {
+                rows.addAll(firstPage.subList(0, Math.min(firstPage.size(), Catalog.PAGE)));
+                hasMore = ready && firstPage.size() > Catalog.PAGE;
+                if (!ready) count.setText(R.string.starter_loading);
             }
         } else {
             List<Station> source =
@@ -741,6 +841,7 @@ public final class MainActivity extends Activity {
         }
         updatePlayer();
         list.setSelection(0);
+        restorePosition();
     }
 
     private void loadPage(boolean random) {
@@ -748,12 +849,14 @@ public final class MainActivity extends Activity {
         int request = navigation;
         loading = true;
         int token = generation, offset = rows.size();
+        // Restore deep lists in bounded batches instead of rescanning each filter 80 rows at a time.
+        int limit = Math.max(Catalog.PAGE, Math.min(10 * Catalog.PAGE, restoreIndex - offset + Catalog.PAGE));
         String cc = region, area = province, type = genre, term = query;
         io.execute(
                 () -> {
                     try {
                         List<Station> result =
-                                catalog.page(cc, area, type, term, random ? -1 : offset);
+                                catalog.page(cc, area, type, term, random ? -1 : offset, limit);
                         main.post(
                                 () -> {
                                     if (closed || token != generation) return;
@@ -764,12 +867,11 @@ public final class MainActivity extends Activity {
                                         else toast(getString(R.string.no_streams));
                                         return;
                                     }
-                                    hasMore = result.size() > Catalog.PAGE;
-                                    rows.addAll(
-                                            result.subList(
-                                                    0, Math.min(result.size(), Catalog.PAGE)));
+                                    hasMore = result.size() > limit;
+                                    rows.addAll(result.subList(0, Math.min(result.size(), limit)));
                                     empty.setText(getString(R.string.no_matches));
                                     adapter.notifyDataSetChanged();
+                                    restorePosition();
                                 });
                     } catch (Exception e) {
                         main.post(
@@ -799,15 +901,15 @@ public final class MainActivity extends Activity {
                                 refresh();
                             })
                     .show();
-        } else if (tab == 0) {
-            if (ready && !loading) loadPage(true);
+        } else if (tab == 0 && ready) {
+            if (!loading) loadPage(true);
         } else if (!rows.isEmpty()) {
             int pos = new Random().nextInt(rows.size());
             if (selected != null && rows.size() > 1 && selected.id().equals(rows.get(pos).id()))
                 pos = (pos + 1) % rows.size();
             listen(rows.get(pos));
         }
-        else toast(getString(R.string.first_favorite));
+        else toast(getString(tab == 0 ? R.string.catalog_loading : R.string.first_favorite));
     }
 
     private void updatePlayer() {
@@ -976,7 +1078,7 @@ public final class MainActivity extends Activity {
     private void like(Station station) {
         if (station == null) return;
         library.like(station);
-        if (tab == 1) refresh();
+        if (tab == 1) refresh(true);
         else updatePlayer();
     }
 
@@ -1014,7 +1116,10 @@ public final class MainActivity extends Activity {
     }
 
     private void regions() {
-        if (!ready) return;
+        if (!ready) {
+            toast(getString(R.string.catalog_loading));
+            return;
+        }
         List<String> codes = new ArrayList<>(catalog.regions.keySet());
         List<String> pinned =
                 Arrays.asList(
@@ -1235,7 +1340,7 @@ public final class MainActivity extends Activity {
                                                         selected = fallback;
                                                     }
                                                     library.remove(station);
-                                                    refresh();
+                                                    refresh(true);
                                                 })
                                         .show();
                         })
@@ -1374,7 +1479,13 @@ public final class MainActivity extends Activity {
             if (manual) toast(checking ? getString(R.string.checking) : getString(R.string.catalog_loading));
             return;
         }
-        if (!manual && !updates.due(System.currentTimeMillis())) return;
+        if (!manual) {
+            if (awaitingCatalog || !updates.due(System.currentTimeMillis())) return;
+            if (connectivity != null) {
+                NetworkCapabilities caps = connectivity.getNetworkCapabilities(connectivity.getActiveNetwork());
+                if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return;
+            }
+        }
         checking = true;
         if (manual) toast(getString(file == null ? R.string.checking_stations : R.string.importing_catalog));
         network.execute(() -> {

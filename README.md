@@ -40,10 +40,11 @@ iPad 也可以通过 Safari 的共享菜单添加。电脑上的 Chrome 和 Edge
 
 ## 0.1.14 更新
 
-- **Windows 和 Linux 启动更快**　打开后可先听 100 个内置电台，完整目录在后台加载。加载期间可以搜索、播放和收藏，完整目录就绪后搜索结果会自动补全。
-- **保留浏览位置**　切换语言或更新目录后，列表尽量停留在刚才浏览的电台。完整目录加载失败时可重试或导入离线包，恢复联网后会按设置检查更新。
+- **Android**　首次启动时可先听 80 个内置电台。再次打开时复用已读取的第一页，发现本机解压的目录损坏时会尝试重建。
+- **Chrome / Edge 扩展**　打开弹窗就能从 100 个内置电台中选台。完整目录在后台加载，期间可以收听、搜索和收藏，加载完成后继续播放。
+- **保留浏览位置**　切换语言或更新目录后，列表尽量停留在刚才浏览的电台。安卓和扩展在取消收藏或删除自建电台时也能保留位置。
+- **Windows 和 Linux**　打开后可先听 100 个内置电台，完整目录就绪后搜索结果会自动补全。加载失败时可重试或导入离线包。
 - **Linux 播放优化**　HLS 音频片段边接收边传给播放器，切台时释放旧连接。
-- **其他平台**　Android 和 Chrome / Edge 沿用 0.1.12 原安装包，已安装的用户无需重新下载。
 
 ## 下载与安装
 
@@ -53,11 +54,11 @@ iPad 也可以通过 Safari 的共享菜单添加。电脑上的 Chrome 和 Edge
 
 | 平台 | 0.1.14 正式版 | 安装方法 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.12.apk) | 在手机上打开 APK，按提示安装。 |
+| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14.apk) | 在手机上打开 APK，按提示安装。 |
 | Windows 10 / 11 x64 | [便携版 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Windows-x64-0.1.14.zip) | 完整解压，双击 `WanderDial.exe`。请保留同目录的 DLL 和 `ui` 文件夹。 |
 | Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-x86_64.AppImage) | 便携版，赋予执行权限后运行。 |
 | Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-amd64.deb) | 使用 APT 安装，从应用菜单启动。 |
-| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.12.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
+| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.14.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
 
 [发布说明与源码](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.14) · [SHA-256 校验值](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/SHA256SUMS.txt) · [电脑端详细指南](docs/desktop.md)
 
@@ -126,7 +127,7 @@ chmod +x WanderDial-0.1.14-x86_64.AppImage
 
 [GitHub Actions](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/actions/workflows/catalog.yml) 计划在每周一北京时间 03:37 检查已有线路和新增候选。检测会尝试解码音频，对 HLS 直播还会检查分片是否更新。新线路通过检测后才会加入，已有线路一次失败会先降低优先级，连续多轮失败后才考虑移除。详见[检测与发布规则](docs/updates.md)。
 
-从 0.1.3 起，应用在启动或回到前台时自动检查目录更新，每 24 小时最多一次。目录有变化时，客户端会下载约 6 MB 的文件，校验通过后再切换。更新失败时仍可使用本机目录。**更新电台列表无需重新安装应用**，网页版会在旧页面全部关闭后启用已缓存的新版本。其他客户端升级仍需下载新版安装包。
+开启自动更新后，应用会在启动或回到前台时检查目录，检查成功后间隔 24 小时再查。Android 和 Chrome / Edge 扩展遇到网络请求失败时，15 分钟后再次打开或回到前台就能重试，也可随时手动检查。目录有变化时，客户端会下载约 6 MB 的文件，校验通过后再切换。更新失败时仍可使用本机目录。**更新电台列表无需重新安装应用**，网页版会在旧页面全部关闭后启用已缓存的新版本。其他客户端升级仍需下载新版安装包。
 
 各端都可以手动检查、查看上次检查时间或关闭自动更新。Android 用户点右上角「＋」或左上角「世界之声」，选择「播放源更新」。在 Windows、Linux、浏览器扩展和网页版中，打开「设置与更新」即可。
 
