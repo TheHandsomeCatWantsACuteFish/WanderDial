@@ -53,9 +53,21 @@ jobs:
           (cd packages && sha256sum --check --strict ../SHA256SUMS.txt)
           unzip -tq packages/WanderDial-Chrome-Edge-0.1.14.zip
           unzip -p packages/WanderDial-Chrome-Edge-0.1.14.zip manifest.json | jq -e '.version == "0.1.14"'
-          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$signer" verify --print-certs packages/WanderDial-0.1.14.apk > cert.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 3c88182ef014171aa9f5ba302bea51383daf917a833514c93edd79f761c773e2' cert.txt
+          # Verify the APK, then hash the DER certificate independently of apksigner's labels.
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          if [[ ! -x $signer ]]; then
+            signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          fi
+          "$signer" verify --verbose --print-certs-pem packages/WanderDial-0.1.14.apk | tee cert.txt
+          python3 - <<'PY'
+          import hashlib, pathlib, re, ssl
+          report = pathlib.Path("cert.txt").read_text()
+          certs = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", report, re.S)
+          fingerprints = {hashlib.sha256(ssl.PEM_cert_to_DER_cert(c)).hexdigest() for c in certs}
+          if fingerprints != {"3c88182ef014171aa9f5ba302bea51383daf917a833514c93edd79f761c773e2"}:
+              raise SystemExit(f"Unexpected Android signing certificates: {fingerprints}")
+          print("Verified the WanderDial release signing certificate")
+          PY
       - name: Add Android and the extension to the existing release and verify public files
         env:
           GH_TOKEN: ${{ github.token }}
