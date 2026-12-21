@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const pkg = JSON.parse(read('package.json'))
 const ver = pkg.version
-const out = '../out/'
+const out = process.env.WANDERDIAL_OUT || '../out/'
 const work = '../build/clients/'
 const ext = out + 'WanderDial-Chrome-Edge-' + ver
 const win = out + 'WanderDial-Windows-x64-' + ver + '/ui'

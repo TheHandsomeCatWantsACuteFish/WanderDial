@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=WanderDial
+Name[zh_CN]=世界之声
+Comment=Listen to live radio from around the world
+Comment[zh_CN]=收听全球网络电台
+Exec=wanderdial
+Icon=wanderdial
+StartupWMClass=WanderDial
+Terminal=false
+Categories=AudioVideo;Audio;Player;

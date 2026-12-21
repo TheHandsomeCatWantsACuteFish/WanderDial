@@ -1,0 +1,98 @@
+name: WanderDial Linux
+on:
+  push:
+    branches: [main, codex/linux-desktop]
+    paths: ['clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/linux.yml', 'website/**']
+  pull_request:
+    paths: ['clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/linux.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Test shared player and Linux bridge
+        run: |
+          npm ci --prefix clients --ignore-scripts --no-fund --no-audit
+          node --test clients/linux/test.cjs
+          node clients/test-streams.mjs
+          node clients/test-web-session.mjs
+          python3 -m unittest discover -s website
+      - name: Install packaging and playback test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends squashfs-tools desktop-file-utils xvfb xauth dbus-x11 fonts-noto-cjk openbox ffmpeg
+      - name: Build Linux x86-64 packages
+        run: bash clients/linux/build.sh
+      - name: Install DEB, launch AppImage and test audio in both
+        run: bash clients/linux/test-packages.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: out/linux/
+          if-no-files-found: error
+          retention-days: 5
+
+  release:
+    needs: linux
+    if: >-
+      github.repository == 'TheHandsomeCatWantsACuteFish/WanderDial' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'Release WanderDial 0.1.13 ')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: dist
+      - name: Verify prior signed and desktop packages and publish all five
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          gh release download v0.1.12 --pattern 'WanderDial-*'
+          sha256sum -c - <<'SUMS'
+          3e8a4a569e219b988d72739ec94c92a35c90ca3326cf5800552c00fa685a57bb  WanderDial-0.1.12.apk
+          de5488e1ac853824e2f665bf1cd94e43edae5692304c187aa155874dfda1303a  WanderDial-Windows-x64-0.1.12.zip
+          bc747bf4a32982330fed40a31f33a7375c3fff177ceb79cf3caeeb185fa3721d  WanderDial-Chrome-Edge-0.1.12.zip
+          SUMS
+          files=(WanderDial-0.1.13-x86_64.AppImage WanderDial-0.1.13-amd64.deb WanderDial-0.1.12.apk WanderDial-Windows-x64-0.1.12.zip WanderDial-Chrome-Edge-0.1.12.zip)
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          ## 世界之声现已登陆 Linux
+
+          Linux x86-64 版与 Windows 版共用界面、播放器和内置电台目录。支持中英文、收藏、最近收听、自建电台、睡眠定时、手动及自动换源、在线更新和离线导入。
+          - **AppImage** 赋予执行权限后运行。需要允许用户命名空间的桌面环境。
+          - **DEB** 在 Ubuntu 或 Debian 上运行 `sudo apt install ./WanderDial-0.1.13-amd64.deb`。
+          - 本次新增 Linux，Android、Windows 和 Chrome / Edge 继续提供原版 0.1.12 安装包，无需重新安装。
+
+          ## WanderDial for Linux
+
+          The new Linux x86-64 app shares the Windows interface, playback engine and bundled catalog. It supports bilingual controls, favorites, history, custom stations, sleep timers, manual and automatic failover, catalog updates and offline import.
+          - **AppImage** Make the file executable and run it on a desktop that allows user namespaces.
+          - **DEB** Run `sudo apt install ./WanderDial-0.1.13-amd64.deb` on Ubuntu or Debian.
+          - Android, Windows and Chrome / Edge packages are unchanged from 0.1.12. No reinstall is needed.
+
+          [官网 · Website](https://thehandsomecatwantsacutefish.github.io/WanderDial/) · [English](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)
+          NOTES
+          gh release create v0.1.13 --target "$GITHUB_SHA" --draft --title '世界之声 WanderDial 0.1.13 · Linux AppImage & DEB' --notes-file notes.md "${files[@]}" SHA256SUMS.txt
+          gh release download v0.1.13 --dir verification
+          cmp SHA256SUMS.txt verification/SHA256SUMS.txt
+          (cd verification && sha256sum -c SHA256SUMS.txt)
+          gh release edit v0.1.13 --draft=false --latest
+          gh release view v0.1.13 --json url,isDraft,tagName

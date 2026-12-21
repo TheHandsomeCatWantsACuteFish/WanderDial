@@ -1,6 +1,6 @@
 (() => {
   const web = !!window.document?.documentElement?.hasAttribute('data-pwa')
-  const desktop = !web && !!window.chrome?.webview
+  const desktop = !web && (!!window.chrome?.webview || location.protocol === 'wanderdial:')
   if (!desktop && !web && location.pathname !== '/audio.html') return
   const state = {status: 'idle', station: null, line: 0, until: 0, volume: 0.7}
   const STALL_MS = 5000
@@ -101,11 +101,11 @@
     send('loading')
     watch = setTimeout(tune, state.station.sources.length > 1 ? 150 : 400)
   }
-  // Keep original URLs for HLS relative references. Only the transport uses the Windows bridge.
-  const WindowsLoader = desktop && class extends Hls.DefaultConfig.loader {
+  // Resolve relative HLS segments against the broadcaster, not the local desktop bridge.
+  const DesktopLoader = desktop && class extends Hls.DefaultConfig.loader {
     load(ctx, config, callbacks) {
       const original = ctx.url
-      ctx.url = 'http://bridge.airdial.example/relay?url=' + encodeURIComponent(original)
+      ctx.url = relayUrl(original)
       super.load(ctx, config, {...callbacks, onSuccess(response, stats, context, xhr) {
         context.url = original
         response.url = xhr?.getResponseHeader('X-Final-Url') || original
@@ -255,7 +255,7 @@
         return
       }
       hls = new Hls({enableWorker: false, maxBufferLength: 20, backBufferLength: 0,
-        ...(desktop ? {loader: WindowsLoader} : {})})
+        ...(desktop ? {loader: DesktopLoader} : {})})
       hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal) fail() })
       if (!web) hls.on(Hls.Events.MANIFEST_PARSED, start)
       hls.attachMedia(a)

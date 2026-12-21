@@ -6,7 +6,9 @@ const channels = {
   cdn: 'https://cdn.jsdelivr.net/gh/'+repository+'@airdial-data/'
 }
 const bundled = '99aabaf8a32c0660193580c35f89f8dd330a263cec5ad24a3a1bfc9f44e6c830'
-const desktop = !webPlayer && !!window.chrome?.webview
+const desktop = !webPlayer && (!!window.chrome?.webview || location.protocol === 'wanderdial:')
+const relayUrl = url => (location.protocol === 'wanderdial:' ? 'wanderdial://app/relay?url=' :
+  'http://bridge.airdial.example/relay?url=') + encodeURIComponent(url)
 const regionNames = Object.fromEntries(['en','zh-CN'].map(lang => [lang, new Intl.DisplayNames(lang,{type:'region'})]))
 // Region codes and CN subdivisions share labels but keep their original filter keys.
 const fixedRegions = new Map([
@@ -186,7 +188,7 @@ async function loadCatalog() {
 }
 async function download(name, max, channel = 'github') {
   const url = channels[channel] + name
-  const response = await fetch(desktop ? 'http://bridge.airdial.example/relay?url=' + encodeURIComponent(url) : url,
+  const response = await fetch(desktop ? relayUrl(url) : url,
     {cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(name === 'manifest.json' ? 8000 : 60000)})
   if (!response.ok) throw Error(tr('下载失败'))
   return limited(response.body, max)
