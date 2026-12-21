@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {Readable} = require('node:stream')
+const {Readable,PassThrough} = require('node:stream')
 const {relay,validate} = require('./bridge.cjs')
 
 test('only public HTTP(S) targets without credentials', () => {
@@ -31,4 +31,38 @@ test('HLS byte range and final playlist URL survive a redirect without cookies',
   assert.equal(res.headers.get('x-final-url'),'https://radio.invalid/new/list')
   assert.equal(res.headers.get('content-range'),'bytes 10-11/15')
   assert.equal(await res.text(),'ok')
+})
+
+const from = (source,headers={}) => relay('https://radio.invalid/stream',new Request('https://example.org/'),
+  () => Object.assign(source,{statusCode:200,headers}))
+
+test('a slow fragment is readable before EOF and cancelling it closes the upstream', {timeout:2000},async () => {
+  const source = new PassThrough()
+  const reader = (await from(source)).body.getReader()
+  source.write('first')
+  assert.equal(new TextDecoder().decode((await reader.read()).value),'first')
+  assert.equal(source.readableEnded,false)
+  await reader.cancel()
+  assert.equal(source.destroyed,true)
+})
+
+test('relay enforces size limit with and without a declared length',async () => {
+  const declared = new PassThrough()
+  await assert.rejects(from(declared,{'content-length':String(24*1024*1024+1)}),/size limit/)
+  assert.equal(declared.destroyed,true)
+  const chunk = Buffer.alloc(1024*1024)
+  const source = Readable.from(Array(25).fill(chunk))
+  const reader = (await from(source)).body.getReader()
+  for (let i=0;i<24;i++) assert.equal((await reader.read()).value.length,chunk.length)
+  await assert.rejects(reader.read(),/size limit/)
+  assert.equal(source.destroyed,true)
+})
+
+test('a broken upstream stream is not treated as a complete response',async () => {
+  const source = new PassThrough()
+  const response = await from(source)
+  const body = response.arrayBuffer()
+  source.write('partial')
+  source.destroy(Error('interrupted'))
+  await assert.rejects(body,/interrupted/)
 })

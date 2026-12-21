@@ -38,26 +38,28 @@ On iPad, use the Share menu in Safari. On desktop, look for the install option i
 - **Lock Screen and background playback.** On supported devices, pause and resume from the Lock Screen or Control Center. System restrictions can affect background playback and sleep timers.
 - **Local data.** Favorites and settings stay on your device. Clearing site data can remove them.
 
-## What’s new in 0.1.13
+## What’s new in 0.1.14
 
-- **WanderDial for Linux** is available as an x86-64 AppImage and a DEB. It shares the Windows interface, keyboard shortcuts, favorites, sleep timer, automatic failover and catalog updates.
-- **Other platforms** keep the original Android, Windows and Chrome / Edge packages from 0.1.12. No reinstall is needed.
+- **Start listening sooner on Windows and Linux.** Tune in to one of 100 built-in stations while the full catalog loads. Search and save favorites right away. Search results fill in automatically.
+- **Keep your place.** The list stays near the same station when you change languages or update the catalog. Retry a failed load or import an offline file. Automatic checks resume when you reconnect.
+- **Linux playback.** HLS data reaches the player as it arrives, and changing stations closes the previous connection.
+- **Other platforms.** The Android and Chrome / Edge packages remain at 0.1.12. No reinstall is needed.
 
 ## Download and install
 
 Upgrading from an earlier release? On Android, install over your existing app. On Windows, quit the old player, extract the new ZIP to a fresh folder and run `WanderDial.exe`. For Chrome or Edge, extract into the original folder and reload the extension to keep your favorites and settings.
 
-**[Download the latest stable version from the WanderDial website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/#downloads)**. Download links and checksums update automatically after each release. The direct GitHub links below point to release 0.1.13.
+**[Download the latest stable version from the WanderDial website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/#downloads)**. Download links and checksums update automatically after each release. The direct GitHub links below point to release 0.1.14.
 
-| Platform | Release 0.1.13 | Installation |
+| Platform | Release 0.1.14 | Installation |
 | --- | --- | --- |
-| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.12.apk) | Open the APK on your phone and follow the installation prompts. |
-| Windows 10 / 11 x64 | [Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Windows-x64-0.1.12.zip) | Extract the entire archive and run `WanderDial.exe`. Keep the DLLs and the `ui` folder alongside it. |
-| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-x86_64.AppImage) | Make the portable file executable, then launch it. |
-| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-amd64.deb) | Install with APT and open WanderDial from the applications menu. |
-| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Chrome-Edge-0.1.12.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
+| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.12.apk) | Open the APK on your phone and follow the installation prompts. |
+| Windows 10 / 11 x64 | [Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Windows-x64-0.1.14.zip) | Extract the entire archive and run `WanderDial.exe`. Keep the DLLs and the `ui` folder alongside it. |
+| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-x86_64.AppImage) | Make the portable file executable, then launch it. |
+| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-amd64.deb) | Install with APT and open WanderDial from the applications menu. |
+| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.12.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
 
-[Release notes and source](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.13) · [SHA-256 checksums](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/SHA256SUMS.txt) · [Desktop guide in Chinese](docs/desktop.md)
+[Release notes and source](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.14) · [SHA-256 checksums](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/SHA256SUMS.txt) · [Desktop guide in Chinese](docs/desktop.md)
 
 The Windows app requires .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The executable is unsigned, so Windows may display an unknown publisher warning.
 
@@ -67,13 +69,13 @@ Choose one option in your download directory. Use the **DEB** on Ubuntu 24.04 or
 
 ```sh
 # Ubuntu / Debian
-sudo apt install ./WanderDial-0.1.13-amd64.deb
+sudo apt install ./WanderDial-0.1.14-amd64.deb
 ```
 
 ```sh
 # AppImage
-chmod +x WanderDial-0.1.13-x86_64.AppImage
-./WanderDial-0.1.13-x86_64.AppImage
+chmod +x WanderDial-0.1.14-x86_64.AppImage
+./WanderDial-0.1.14-x86_64.AppImage
 ```
 
 **Install the browser extension**
@@ -112,7 +114,7 @@ Use these in the player window or extension popup. Text fields and menus keep th
 
 ## Where the stations come from
 
-WanderDial builds its directory from the public [Radio Browser](https://www.radio-browser.info/) catalog. These figures describe the **snapshot bundled with 0.1.12 and 0.1.13**, dated December 16, 2026. Counts change as the catalog updates.
+WanderDial builds its directory from the public [Radio Browser](https://www.radio-browser.info/) catalog. These figures describe the **snapshot bundled with 0.1.12 through 0.1.14**, dated December 16, 2026. Counts change as the catalog updates.
 
 | Coverage and test reports | Stations | Streams | Stations with backups |
 | --- | ---: | ---: | ---: |

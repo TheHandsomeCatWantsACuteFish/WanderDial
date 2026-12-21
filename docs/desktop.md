@@ -5,6 +5,10 @@
 
 从 [GitHub Releases](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest) 的 Assets 下载对应平台的文件。名称带有 Source code 的压缩包供开发者使用。
 
+## 先听后加载
+
+Windows 和 Linux 版打开时先显示 100 个内置电台。此时可以收听、搜索和收藏，完整目录加载完成后会自动补全搜索结果。加载失败时，可点击「重试加载」，也可以在「设置与更新」中导入离线包。
+
 ## Windows 便携版
 
 适用于 64 位 Windows 10 / 11，需 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。完整解压到可写文件夹，保留同目录下的 DLL 和 ui 子目录。双击 WanderDial.exe 启动。此版没有 Windows 代码签名。可在 PowerShell 用 `Get-FileHash 文件路径` 比对发布页的 SHA256SUMS.txt。
@@ -18,17 +22,17 @@
 **DEB** 适用于 Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 桌面。安装后在应用菜单中搜索「世界之声」或 WanderDial，也可在终端运行 `wanderdial`。
 
 ```sh
-sudo apt install ./WanderDial-0.1.13-amd64.deb
+sudo apt install ./WanderDial-0.1.14-amd64.deb
 ```
 
 **AppImage** 适用于允许非特权用户命名空间的桌面环境。无需安装 DEB。
 
 ```sh
-chmod +x WanderDial-0.1.13-x86_64.AppImage
-./WanderDial-0.1.13-x86_64.AppImage
+chmod +x WanderDial-0.1.14-x86_64.AppImage
+./WanderDial-0.1.14-x86_64.AppImage
 ```
 
-如果提示缺少 FUSE，可运行 `./WanderDial-0.1.13-x86_64.AppImage --appimage-extract-and-run`。这只改变文件解压方式。若系统限制用户命名空间，请选 DEB 并保留系统的沙箱设置。
+如果提示缺少 FUSE，可运行 `./WanderDial-0.1.14-x86_64.AppImage --appimage-extract-and-run`。这只改变文件解压方式。若系统限制用户命名空间，请选 DEB 并保留系统的沙箱设置。
 
 两种格式共用当前用户的配置。桌面提供托盘时可通过托盘菜单恢复窗口、停止播放或退出。没有托盘时，最小化会保留任务栏入口。直接关闭窗口会停止播放。
 
@@ -76,6 +80,8 @@ npm ci --prefix clients
 
 ```powershell
 ./clients/node_modules/.bin/playwright.cmd install chromium
+node clients/test-desktop.mjs
+./clients/test-windows.ps1 -Live
 node clients/test-streams.mjs
 node clients/test-layout.mjs
 node clients/test-listening.mjs

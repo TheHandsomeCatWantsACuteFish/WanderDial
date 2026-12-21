@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 [[ $(uname -sm) == "Linux x86_64" ]]
 version=$(node -p "require('./clients/linux/package.json').version")
-shared=$(node -p "require('./clients/package.json').version")
+[[ $version == "$(node -p "require('./clients/package.json').version")" ]]
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 root="$build/root"
@@ -24,10 +24,10 @@ mv "$app/electron" "$app/wanderdial"
 rm -f "$app/resources/default_app.asar"
 mkdir -p "$dest"
 WANDERDIAL_OUT="$build/" node clients/build.mjs
-cp -r "$build/WanderDial-Windows-x64-$shared/ui" "$dest/"
+cp -r "$build/WanderDial-Windows-x64-$version/ui" "$dest/"
 # MediaSession accepts data URLs but cannot resolve the internal desktop scheme.
 icon=$(base64 -w0 "$dest/ui/128.png")
-sed -i "s/ $shared<br>/ $version<br>/;s|href=\"48.png\"|href=\"data:image/png;base64,$icon\"|" "$dest/ui/index.html"
+sed -i "s|href=\"48.png\"|href=\"data:image/png;base64,$icon\"|" "$dest/ui/index.html"
 grep -Fq " $version<br>" "$dest/ui/index.html"
 cp clients/linux/{main.cjs,bridge.cjs,smoke.cjs,package.json} "$dest/"
 ln -s ../../opt/wanderdial/wanderdial "$root/usr/bin/wanderdial"

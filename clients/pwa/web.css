@@ -8,7 +8,6 @@ button:disabled{cursor:default}
 main,#list{min-height:0}
 .brand img{border-radius:24%}
 .filters select{padding-block:0;line-height:normal}
-#count .retry-catalog{min-height:36px;padding:0 8px;border-radius:12px;background:var(--tint);color:var(--rust);font-weight:650}
 #preferences select{padding-block:0;line-height:normal}
 main{max-width:1260px;margin-inline:auto}
 #list{flex:1;overscroll-behavior:contain}

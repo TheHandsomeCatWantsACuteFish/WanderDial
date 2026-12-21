@@ -68,6 +68,17 @@ const stationId = s => s.code ? s.code + ':' + s.name : s.sources[0][0]
 function compact({name, code, area, genre, sources}) {
   return {name, code, area, genre, sources: typeof sources === 'string' ? JSON.parse(sources) : sources}
 }
+function emptyCatalog(original,partial) {
+  return {stations:[],names:new Map(),lookup:new Map(),
+    manifest:{...builtIn,...original,schema:3,partial}}
+}
+function addCatalogRow(data,[name,code,area,genre,keywords,sources]) {
+  const item = {name,code,area,genre,sources,keywords}
+  item.keywords = searchLabels(item) + ' ' + keywords
+  data.stations.push(item)
+  data.lookup.set(stationId(item),item)
+  if (!data.names.has(code)) data.names.set(code,country(code))
+}
 let sql = webPlayer ? null : initSqlJs()
 const database = new Promise((resolve, reject) => {
   const op = indexedDB.open(webPlayer ? 'wanderdial-web' : 'airdial', 1)
@@ -105,7 +116,13 @@ async function limited(stream, limit) {
   const parts = []
   while (true) {
     const {done, value} = await reader.read()
-    if (done) return new Uint8Array(await new Blob(parts).arrayBuffer())
+    if (done) {
+      if (parts.length === 1) return parts[0]
+      const bytes = new Uint8Array(size)
+      let offset = 0
+      for (const part of parts) { bytes.set(part,offset); offset += part.length }
+      return bytes
+    }
     if ((size += value.length) > limit) { await reader.cancel(); throw Error(tr('文件过大')) }
     parts.push(value)
   }
@@ -119,10 +136,27 @@ function validManifest(m) {
     Number.isSafeInteger(m.stations) && m.stations >= 30000 && m.stations <= 150000 &&
     Number.isSafeInteger(m.streams) && m.streams >= m.stations && m.streams <= 300000
 }
+function yieldToControls() {
+  return globalThis.scheduler?.yield ? scheduler.yield() : new Promise(resolve => setTimeout(resolve,0))
+}
+async function catalogDigest(bytes) {
+  if (globalThis.crypto?.subtle) {
+    const digest = await crypto.subtle.digest('SHA-256',bytes)
+    return Array.from(new Uint8Array(digest),n => n.toString(16).padStart(2,'0')).join('')
+  }
+  // Desktop app schemes may not expose Web Crypto. Keep the JS fallback responsive too.
+  const hash = sha256.create()
+  const block = 512 * 1024
+  for (let i = 0; i < bytes.length; i += block) {
+    if (i) await yieldToControls()
+    hash.update(bytes.subarray(i,i+block))
+  }
+  return hash.hex()
+}
 async function unpack(bytes, manifest) {
   if (manifest !== builtIn && (!validManifest(manifest) || manifest.bytes !== bytes.length))
     throw Error(tr('清单格式不正确'))
-  if (sha256(bytes) !== manifest.sha256)
+  if (await catalogDigest(bytes) !== manifest.sha256)
     throw Error(tr('目录校验失败'))
   if (webPlayer && !sql) {
     await webScript('sql-wasm.js')
@@ -130,15 +164,23 @@ async function unpack(bytes, manifest) {
   }
   const decompressed = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const db = new (await sql).Database(await limited(decompressed, 128 * 1024 * 1024))
-  const stations = [], lookup = new Map(), names = new Map()
+  const data = {stations:[],lookup:new Map(),names:new Map()}
+  const {stations, lookup, names} = data
   let streams = 0, domestic = 0, total = 0
   try {
     if (db.exec('PRAGMA user_version')[0].values[0][0] !== 3) throw Error(tr('不支持此目录版本'))
     if (manifest !== builtIn && db.exec('PRAGMA quick_check')[0].values[0][0] !== 'ok')
       throw Error(tr('目录校验失败'))
     const stmt = db.prepare('SELECT name, code, area, genre, keywords, sources FROM stations ORDER BY rowid')
+    let slice = performance.now()
     while (stmt.step()) {
-      const [name, code, area, genre, keywords, sources] = stmt.get()
+      // Don't hold up audio controls and search while a large catalog is being decoded.
+      if (desktop && total % 256 === 0 && performance.now() - slice >= 10) {
+        await yieldToControls()
+        slice = performance.now()
+      }
+      const row = stmt.get()
+      const [name, code, area, genre, keywords, sources] = row
       const routes = JSON.parse(sources)
       if (!name || typeof name !== 'string' || typeof code !== 'string' || !/^[A-Z]{2}$/.test(code) ||
           typeof area !== 'string' || typeof genre !== 'string' || typeof keywords !== 'string' ||
@@ -149,17 +191,13 @@ async function unpack(bytes, manifest) {
       if (streams > 300000) throw Error(tr('目录校验失败'))
       if (code === 'CN') domestic++
       // Keep full manifest counts for validation, but only offer HTTPS routes on the web.
-      let usable = sources
       if (webPlayer) {
         const secure = routes.filter(([url]) => /^https:\/\//i.test(url))
         if (!secure.length) continue
         // Preserve the catalog's tested route order, including preferred HLS streams.
-        if (secure.length !== routes.length) usable = JSON.stringify(secure)
+        if (secure.length !== routes.length) row[5] = JSON.stringify(secure)
       }
-      if (!names.has(code)) names.set(code, country(code))
-      const item = {name, code, area, genre, keywords: searchLabels({name,genre,area,code}) + ' ' + keywords, sources:usable}
-      stations.push(item)
-      lookup.set(stationId(item), item)
+      addCatalogRow(data,row)
     }
     stmt.free()
     if (domestic < 500 || total < 30000 || !stations.length || (manifest !== builtIn &&
@@ -209,7 +247,7 @@ async function applyUpdate(current, manifest, getBytes, imported) {
     if (manifest.revision > current.revision) {
       const bytes = imported ?? (current.sha256 === bundled
         ? new Uint8Array(await (await fetch('stations.pack')).arrayBuffer()) : (await cache())?.bytes)
-      if (!bytes || sha256(bytes) !== manifest.sha256) throw Error(tr('目录校验失败'))
+      if (!bytes || await catalogDigest(bytes) !== manifest.sha256) throw Error(tr('目录校验失败'))
       await cache({bytes, manifest})
       current.revision = manifest.revision
     }
@@ -252,6 +290,6 @@ async function importCatalog(file, current) {
   if (manifest.revision > Math.floor(Date.now()/1000)+86400 ||
       file.size !== end+1+manifest.bytes) throw Error(tr('目录校验失败'))
   const bytes = new Uint8Array(await file.slice(end+1).arrayBuffer())
-  if (sha256(bytes) !== manifest.sha256) throw Error(tr('目录校验失败'))
+  if (await catalogDigest(bytes) !== manifest.sha256) throw Error(tr('目录校验失败'))
   return applyUpdate(current,manifest,() => bytes,bytes)
 }

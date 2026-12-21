@@ -23,6 +23,7 @@ header,.heading,.controls,.filters,.search,.now{display:flex;align-items:center}
 header{margin:0 0 21px;gap:12px}
 h1,h2,h3,h4{margin:0}
 h1{font-size:24px}
+#count .retry-catalog{min-height:36px;padding:0 8px;border-radius:12px;background:var(--tint,#edeee7);color:var(--rust);font-weight:650}
 #count{font-size:13px;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
 .search{margin-left:auto;gap:9px;border:1px solid var(--line);border-radius:22px;background:white;padding:0 14px;width:40%;height:40px;color:#6f7d79}
 .search input{width:0;flex:1;background:none;border:none;outline:none;color:var(--ink)}

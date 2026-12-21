@@ -31,7 +31,7 @@ async function run(win,restore) {
       await wait(100)
     }
   }
-  await until("document.querySelectorAll('#list .station').length > 0")
+  await until("document.querySelectorAll('#list .station').length > 0 && catalog && !catalog.manifest.partial")
   assert.equal(await js('typeof require'), 'undefined')
   const count = await js("Number(document.getElementById('count').innerText.replace(/[^0-9]/g,''))")
   assert.ok(count > 50000, 'Unexpected bundled catalog size: '+count)

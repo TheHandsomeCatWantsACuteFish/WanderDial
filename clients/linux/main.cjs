@@ -72,7 +72,7 @@ async function start() {
   win.webContents.on('will-navigate',event => event.preventDefault())
   if (smoke) {
     win.webContents.setAudioMuted(true)
-    win.webContents.on('console-message',(event,_level,message) => console.log('UI:',event.message || message))
+    win.webContents.on('console-message',event => console.log('UI:',event.message))
   }
   try {
     tray = new Tray(path.join(ui,'32.png'))

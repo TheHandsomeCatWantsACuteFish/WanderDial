@@ -30,6 +30,9 @@
   "apple_guide": "Read Apple’s iPhone guide",
   "apple_url": "https://support.apple.com/guide/iphone/iphea86e5236/ios",
   "stable": "Latest release",
+  "updates": {
+    "0.1.14": "<strong>Windows and Linux 0.1.14</strong> let you play 100 stations while the full catalog loads. Keep your place when changing languages or updating stations. Android and Chrome / Edge remain at 0.1.12. No reinstall is needed."
+  },
   "download": "Download",
   "guide": "How to install",
   "requirements": [

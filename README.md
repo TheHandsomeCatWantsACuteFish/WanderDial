@@ -38,26 +38,28 @@ iPad 也可以通过 Safari 的共享菜单添加。电脑上的 Chrome 和 Edge
 - **锁屏与后台**　开始收听后，可在支持的设备上通过锁定屏幕或控制中心暂停、继续播放。后台播放和睡眠定时受系统限制。
 - **本地数据**　收藏和设置保存在本机，清除网站数据可能导致它们丢失。
 
-## 0.1.13 更新
+## 0.1.14 更新
 
-- **新增 Linux 桌面版**　提供 x86-64 AppImage 和 DEB。界面、快捷键、收藏、定时停止、自动换源和目录更新与 Windows 版一致。
-- **其他平台**　Android、Windows 和 Chrome / Edge 沿用 0.1.12 原安装包，已安装的用户无需重新下载。
+- **Windows 和 Linux 启动更快**　打开后可先听 100 个内置电台，完整目录在后台加载。加载期间可以搜索、播放和收藏，完整目录就绪后搜索结果会自动补全。
+- **保留浏览位置**　切换语言或更新目录后，列表尽量停留在刚才浏览的电台。完整目录加载失败时可重试或导入离线包，恢复联网后会按设置检查更新。
+- **Linux 播放优化**　HLS 音频片段边接收边传给播放器，切台时释放旧连接。
+- **其他平台**　Android 和 Chrome / Edge 沿用 0.1.12 原安装包，已安装的用户无需重新下载。
 
 ## 下载与安装
 
 从旧版升级时，安卓直接覆盖安装。Windows 先退出旧版，再解压到新文件夹并打开 `WanderDial.exe`。浏览器扩展请解压到原文件夹并重新加载，以保留收藏和设置。
 
-**[从世界之声官网下载最新正式版](https://thehandsomecatwantsacutefish.github.io/WanderDial/#downloads)**。官网会在发布新版后自动更新下载链接和校验值。下表提供 0.1.13 的 GitHub 直链。
+**[从世界之声官网下载最新正式版](https://thehandsomecatwantsacutefish.github.io/WanderDial/#downloads)**。官网会在发布新版后自动更新下载链接和校验值。下表提供 0.1.14 的 GitHub 直链。
 
-| 平台 | 0.1.13 正式版 | 安装方法 |
+| 平台 | 0.1.14 正式版 | 安装方法 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.12.apk) | 在手机上打开 APK，按提示安装。 |
-| Windows 10 / 11 x64 | [便携版 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Windows-x64-0.1.12.zip) | 完整解压，双击 `WanderDial.exe`。请保留同目录的 DLL 和 `ui` 文件夹。 |
-| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-x86_64.AppImage) | 便携版，赋予执行权限后运行。 |
-| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-amd64.deb) | 使用 APT 安装，从应用菜单启动。 |
-| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Chrome-Edge-0.1.12.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
+| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.12.apk) | 在手机上打开 APK，按提示安装。 |
+| Windows 10 / 11 x64 | [便携版 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Windows-x64-0.1.14.zip) | 完整解压，双击 `WanderDial.exe`。请保留同目录的 DLL 和 `ui` 文件夹。 |
+| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-x86_64.AppImage) | 便携版，赋予执行权限后运行。 |
+| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-amd64.deb) | 使用 APT 安装，从应用菜单启动。 |
+| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.12.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
 
-[发布说明与源码](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.13) · [SHA-256 校验值](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/SHA256SUMS.txt) · [电脑端详细指南](docs/desktop.md)
+[发布说明与源码](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.14) · [SHA-256 校验值](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/SHA256SUMS.txt) · [电脑端详细指南](docs/desktop.md)
 
 Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。程序尚未进行 Windows 代码签名，首次启动可能显示未知发布者提示。
 
@@ -67,13 +69,13 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 
 ```sh
 # Ubuntu / Debian
-sudo apt install ./WanderDial-0.1.13-amd64.deb
+sudo apt install ./WanderDial-0.1.14-amd64.deb
 ```
 
 ```sh
 # AppImage
-chmod +x WanderDial-0.1.13-x86_64.AppImage
-./WanderDial-0.1.13-x86_64.AppImage
+chmod +x WanderDial-0.1.14-x86_64.AppImage
+./WanderDial-0.1.14-x86_64.AppImage
 ```
 
 **安装浏览器扩展**
@@ -112,7 +114,7 @@ chmod +x WanderDial-0.1.13-x86_64.AppImage
 
 ## 电台从哪里来
 
-目录基于 [Radio Browser](https://www.radio-browser.info/) 社区的公开数据。下表是 **0.1.12 和 0.1.13 随包目录**在 2026 年 12 月 16 日的快照，在线更新后的数量会变化。
+目录基于 [Radio Browser](https://www.radio-browser.info/) 社区的公开数据。下表是 **0.1.12 至 0.1.14 随包目录**在 2026 年 12 月 16 日的快照，在线更新后的数量会变化。
 
 | 范围与检测记录 | 电台 | 播放线路 | 有备用线路的电台 |
 | --- | ---: | ---: | ---: |

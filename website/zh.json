@@ -30,6 +30,9 @@
   "apple_guide": "查看 Apple 官方指南",
   "apple_url": "https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios",
   "stable": "最新正式版",
+  "updates": {
+    "0.1.14": "<strong>Windows 和 Linux 0.1.14</strong> 可先听 100 个内置电台，完整目录在后台加载。切换语言或更新目录时保留浏览位置。Android 和 Chrome / Edge 仍为 0.1.12，无需重装。"
+  },
   "download": "下载",
   "guide": "安装说明",
   "requirements": [

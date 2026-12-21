@@ -18,10 +18,10 @@ class SiteTest(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.make_release("9.8.7", "9.8.7")
 
-    def make_release(self, version, other, linux=True):
+    def make_release(self, version, other, linux=True, windows=None):
         self.release = {"tag_name": "v" + version, "prerelease": False, "draft": False}
         self.prefix = build.REPO + f"/releases/download/v{version}/"
-        names = [f"WanderDial-{other}.apk", f"WanderDial-Windows-x64-{other}.zip",
+        names = [f"WanderDial-{other}.apk", f"WanderDial-Windows-x64-{windows or other}.zip",
                  f"WanderDial-Chrome-Edge-{other}.zip"]
         if linux:
             names.extend([f"WanderDial-{version}-x86_64.AppImage", f"WanderDial-{version}-amd64.deb"])
@@ -92,6 +92,17 @@ class SiteTest(unittest.TestCase):
         for asset in self.release["assets"][3:5]:
             with patch.dict(asset, state="new"), self.assertRaisesRegex(ValueError, "not uploaded"):
                 build.downloads(self.release, self.folder)
+
+    def test_desktop_release_requires_the_new_windows_zip(self):
+        self.make_release("0.1.14", "0.1.12")
+        with self.assertRaisesRegex(ValueError, "WanderDial-Windows-x64-0.1.14.zip"):
+            build.downloads(self.release, self.folder)
+        self.make_release("0.1.14", "0.1.12", windows="0.1.14")
+        version, files, _ = build.downloads(self.release, self.folder)
+        self.assertEqual(version, "0.1.14")
+        self.assertEqual(len(files), 5)
+        self.assertTrue(files[1][0].endswith("WanderDial-Windows-x64-0.1.14.zip"))
+        self.assertTrue(files[2][0].endswith("WanderDial-Chrome-Edge-0.1.12.zip"))
 
     def test_skip_previews_and_station_catalog(self):
         for changes in [dict(draft=True), dict(prerelease=True), dict(tag_name="catalog-v1")]:

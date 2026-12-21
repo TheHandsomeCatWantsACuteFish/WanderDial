@@ -32,9 +32,10 @@ def downloads(release, directory):
             digest, name = row.split()
             sums[name] = digest
     version = tag[1:]
-    # The first Linux release carries forward the exact signed APK and desktop ZIPs.
-    other = "0.1.12" if version == "0.1.13" else version
-    names = [f"WanderDial-{other}.apk", f"WanderDial-Windows-x64-{other}.zip",
+    # Desktop releases keep the original signed APK and browser extension.
+    other = "0.1.12" if version in ("0.1.13", "0.1.14") else version
+    windows = "0.1.12" if version == "0.1.13" else version
+    names = [f"WanderDial-{other}.apk", f"WanderDial-Windows-x64-{windows}.zip",
              f"WanderDial-Chrome-Edge-{other}.zip"]
     if tuple(map(int, version.split("."))) >= (0, 1, 13):
         names += [f"WanderDial-{version}-x86_64.AppImage", f"WanderDial-{version}-amd64.deb"]
@@ -98,8 +99,10 @@ def render(lang, version, files, checksums):
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
     }
     template = Template((HERE / "index.html").read_text(encoding="utf-8"))
+    update = strings["updates"].get(version)
     page = template.substitute(
         strings, root=root, locale=locale, canonical=BASE + path, base=BASE,
+        release_summary=f'<p class="release-summary">{update}</p>' if update else "",
         og_locale="zh_CN" if zh else "en_US", og_other="en_US" if zh else "zh_CN",
         other=other, other_lang="en" if zh else "zh-CN", repo=REPO, version=version,
         notes=REPO + "/releases/latest", icon_defs=(HERE / "icons.svg").read_text(encoding="utf-8"),

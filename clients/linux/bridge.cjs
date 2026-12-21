@@ -31,6 +31,30 @@ function get(url, options) {
     transport.get(url, {...options,lookup:publicLookup},resolve).on('error',reject)
   })
 }
+// Let Chromium consume HLS fragments and catalog files as they arrive. Pulling one
+// chunk at a time also stops the upstream socket when a listener changes station.
+function boundedBody(response) {
+  const limit = 24 * 1024 * 1024
+  if (Number(response.headers['content-length']) > limit) {
+    response.destroy()
+    throw Error('Relay size limit exceeded')
+  }
+  const reader = response[Symbol.asyncIterator]()
+  let size = 0
+  return new ReadableStream({
+    async pull(controller) {
+      const {value,done} = await reader.next()
+      if (done) return controller.close()
+      size += value.byteLength
+      if (size > limit) {
+        response.destroy()
+        throw Error('Relay size limit exceeded')
+      }
+      controller.enqueue(value)
+    },
+    cancel() { response.destroy() }
+  })
+}
 async function relay(target, request, send = get) {
   let url = new URL(target)
   const headers = {'user-agent':'WanderDial/0.1 (Linux; Internet Radio)', 'accept-encoding':'identity'}
@@ -43,6 +67,7 @@ async function relay(target, request, send = get) {
     const status = response.statusCode
     if ([301,302,303,307,308].includes(status)) {
       response.destroy()
+      if (!response.headers.location) throw Error('Missing redirect target')
       url = new URL(response.headers.location, url)
       continue
     }
@@ -50,17 +75,10 @@ async function relay(target, request, send = get) {
       response.destroy()
       return new Response(null,{status:502})
     }
-    const chunks = []
-    let size = 0
-    for await (const chunk of response) {
-      size += chunk.length
-      if (size > 24 * 1024 * 1024) throw Error('Relay size limit exceeded')
-      chunks.push(chunk)
-    }
     const out = {'Content-Type':'application/octet-stream','X-Content-Type-Options':'nosniff',
       'Cache-Control':'no-store','X-Final-Url':url.href}
     if (status === 206 && response.headers['content-range']) out['Content-Range'] = response.headers['content-range']
-    return new Response(Buffer.concat(chunks),{status,headers:out})
+    return new Response(boundedBody(response),{status,headers:out})
   }
   throw Error('Too many redirects')
 }

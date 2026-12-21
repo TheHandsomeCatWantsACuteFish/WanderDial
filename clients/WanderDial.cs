@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("世界之声 · WanderDial")]
-[assembly: System.Reflection.AssemblyVersion("0.1.12.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.14.0")]
 
 sealed class WanderDial : Form
 {
@@ -134,7 +134,7 @@ sealed class WanderDial : Form
                 || (target.Scheme != "http" && target.Scheme != "https") || target.IsLoopback || target.UserInfo.Length != 0)
                 throw new InvalidDataException();
             using (var req = new HttpRequestMessage(HttpMethod.Get, target)) {
-                req.Headers.UserAgent.ParseAdd("WanderDial/0.1.12");
+                req.Headers.UserAgent.ParseAdd("WanderDial/0.1.14");
                 if (e.Request.Headers.Contains("Range")) req.Headers.Range =
                     System.Net.Http.Headers.RangeHeaderValue.Parse(e.Request.Headers.GetHeader("Range"));
                 using (var response = await client.SendAsync(req)) {
@@ -154,7 +154,7 @@ sealed class WanderDial : Form
     {
         for (int i = 0; i < 100; ++i) {
             await Task.Delay(200);
-            if (await core.ExecuteScriptAsync("!!document.querySelector('.station')") == "true") break;
+            if (await core.ExecuteScriptAsync("!!document.querySelector('.station') && !catalog.manifest.partial") == "true") break;
         }
         using (var file = File.Create("smoke.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
         using (var log = new StreamWriter("smoke.txt")) {

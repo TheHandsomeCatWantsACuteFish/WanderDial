@@ -80,6 +80,8 @@ h1 em{font-style:normal;color:var(--orange)}
 h2{font-size:clamp(32px,3.1vw,46px);line-height:1.27;font-weight:800;letter-spacing:-.045em}
 .release,.checks,.package p,.faq p{font-size:15px;color:var(--sub)}
 .release{gap:8px;font-weight:600}
+.release-summary{margin:-8px 0 25px;line-height:1.75;color:var(--sub);font-size:15px;text-wrap:pretty}
+.release-summary strong{color:var(--ink)}
 .dot{width:8px;height:8px;border-radius:50%;background:#2b8b64}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:21px;align-items:start}
 .package{padding:26px 26px 19px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 17px;align-items:center;border-radius:19px;border:1px solid var(--line);background:#fffefb;box-shadow:0 6px 16px #0d4d4405}

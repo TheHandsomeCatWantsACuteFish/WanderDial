@@ -252,8 +252,10 @@ function node(tag, cls, text) {
   if (text !== undefined) el.textContent = text
   return el
 }
-function draw() {
-  const end = Math.min(rendered+45,results.length)
+function draw(count = 45) {
+  const end = Math.min(rendered+count,results.length)
+  if (end <= rendered) return
+  const rows = document.createDocumentFragment()
   const colors = ['#c86035','#21685e','#ad592f','#3e5671','#955061','#4d7559','#766096','#986721']
   for (;rendered<end; rendered++) {
     const s = compact(results[rendered])
@@ -278,8 +280,9 @@ function draw() {
     icon(more,'more',tr('选择线路或管理电台'))
     more.onclick = () => lines(s,true)
     row.append(button,fav,more)
-    list.append(row)
+    rows.append(row)
   }
+  list.append(rows)
 }
 list.onscroll = () => { if (list.scrollHeight-list.scrollTop-list.clientHeight < 480) draw() }
 // Keep the visible order until the user reopens History. Playback still updates recency on disk.
@@ -298,8 +301,9 @@ function filter() {
   $('area').classList.toggle('full-region',fixedAreas.has(area))
   const terms = $('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const base = view === 'discover' ? catalog?.stations || [] : view === 'recent' ? recentQueue : read(view,[])
-  results = base.filter(s => (!region || region === s.code) && (!area || area === s.area) &&
-    (genre === '全部' || genre === s.genre) && terms.every(t => (s.keywords || searchLabels(s)).includes(t)))
+  results = !region && !area && genre === '全部' && !terms.length ? base :
+    base.filter(s => (!region || region === s.code) && (!area || area === s.area) &&
+      (genre === '全部' || genre === s.genre) && terms.every(t => (s.keywords || searchLabels(s)).includes(t)))
   $('count').textContent = tr('{n} 个电台',results.length)
   list.replaceChildren()
   rendered = 0
@@ -307,7 +311,7 @@ function filter() {
   draw()
   if (!results.length) list.append(node('div','empty',terms.length || region || genre !== '全部' ? tr('没有找到电台，换个关键词或筛选条件试试') :
     {discover:tr('正在加载目录…'),favorites:tr('点电台旁的爱心，即可添加收藏'),recent:tr('收听过的电台会显示在这里'),custom:tr('点击「＋」添加自己的电台')}[view]))
-  if (webPlayer) showWebProgress()
+  if (catalog?.manifest.partial) showCatalogProgress()
 }
 function chooseGenre(button) {
   genre = button.dataset.genre
@@ -474,7 +478,6 @@ function syncStation() {
   }
 }
 function install(data) {
-  const scroll = catalog?.manifest.partial ? list.scrollTop : 0
   catalog = data
   const {stations} = data
   const refresh = item => {
@@ -502,12 +505,14 @@ function install(data) {
   else syncStation()
   if (!activeRoute) busy(false)
   renderFilters()
-  if (scroll) {
-    while (rendered < results.length && list.scrollHeight < scroll+list.clientHeight) draw()
-    list.scrollTop = scroll
-  }
 }
 function renderFilters() {
+  // Background refreshes and language changes shouldn't send a listener to the top.
+  const top = list.scrollTop
+  const previousCount = rendered
+  const rowHeight = top && list.firstElementChild?.getBoundingClientRect().height
+  const index = rowHeight ? Math.floor(top / rowHeight) : 0
+  const anchor = top && results[index] ? currentId(results[index]) : null
   const {stations, names} = catalog
   const region = $('region'), area = $('area')
   const before = [region.value,area.value]
@@ -522,6 +527,13 @@ function renderFilters() {
   area.value = before[1]
   $('summary').textContent = tr('当前目录共 {n} 个电台',stations.length)
   filter()
+  if (rowHeight && results.length) {
+    const next = anchor ? results.findIndex(s => stationId(s) === anchor) : -1
+    // A station may move thousands of places. Never materialize the whole catalog to follow it.
+    const shift = next >= 0 && next <= previousCount + 45 ? next - index : 0
+    draw(index + shift + 45 - rendered)
+    list.scrollTop = top + shift * rowHeight
+  }
 }
 function routeMode() {
   const mode = read('route','auto')
@@ -544,7 +556,7 @@ function busy(value) {
 }
 async function check(manual, file) {
   if (!catalog || activeRoute || (catalog.manifest.partial && (!manual || catalog.loading))) return
-  if (webPlayer && !manual && !navigator.onLine) return
+  if (!manual && navigator.onLine === false) return
   const elapsed = Date.now()-read('attempt',0)
   if (!manual && (!read('auto',true) || (elapsed >= 0 && elapsed < 86400000))) return
   busy(true)
@@ -565,7 +577,7 @@ async function check(manual, file) {
   } finally {
     activeRoute = ''
     busy(false)
-    if (!file) store('attempt',Date.now())
+    if (!file && navigator.onLine !== false) store('attempt',Date.now())
   }
 }
 $('route').value = routeMode()
@@ -598,12 +610,63 @@ window.addEventListener('storage', e => {
   if (view === 'recent' && key === 'recent') appendRecent(read('recent',[])[0])
   if (view === 'custom' && key === 'custom') filter()
 })
-if (webPlayer) startWebCatalog()
-else loadCatalog().then(data => { install(data); check(false) }).catch(e => {
-  console.error(e)
-  $('count').textContent = tr('目录加载失败')
-  list.textContent = tr('请完整解压安装包后重试。')
+function startPreview(bundle) {
+  catalog = emptyCatalog(bundle.original,true)
+  for (const row of bundle.starter) addCatalogRow(catalog,row)
+  if (!state.station) reflect({...state,station:compact(catalog.stations[0])})
+  // Never rewrite saved stations against a partial catalog.
+  retryCatalog()
+  renderFilters()
+}
+
+async function retryCatalog() {
+  if (!catalog.manifest.partial || catalog.loading || activeRoute) return
+  catalog.loading = true
+  busy(true)
+  showCatalogProgress()
+  try {
+    const data = await loadCatalog()
+    install(data)
+    check(false)
+  } catch (error) {
+    console.warn(error)
+    catalog.loading = false
+    catalog.retry = true
+    busy(false)
+    showCatalogProgress()
+  }
+}
+
+function showCatalogProgress() {
+  if (!catalog?.manifest.partial) return
+  const loading = catalog.loading
+  $('summary').textContent = tr(loading ? '精选电台可先听，正在加载完整目录…' : '完整目录加载失败，可继续听精选电台或更新目录。')
+  if (view !== 'discover') return
+  const count = $('count')
+  if (loading) {
+    count.textContent = tr('精选 · 加载中…')
+  } else {
+    const retry = node('button','retry-catalog',tr('重试加载'))
+    retry.onclick = retryCatalog
+    count.replaceChildren(retry)
+  }
+  const empty = list.querySelector('.empty')
+  if (empty) empty.textContent = tr(loading ? '正在搜索完整目录…' : '精选电台中没有匹配项，请重试加载完整目录。')
+}
+
+window.addEventListener('online',() => {
+  if (catalog?.manifest.partial) retryCatalog()
+  else check(false)
 })
+if (webPlayer) startPreview(webBundle)
+else if (desktop && typeof desktopBundle !== 'undefined') startPreview(desktopBundle)
+else {
+  loadCatalog().then(data => { install(data); check(false) }).catch(e => {
+    console.error(e)
+    $('count').textContent = tr('目录加载失败')
+    list.textContent = tr('请完整解压安装包后重试。')
+  })
+}
 
 function changeLanguage() {
   localize()
