@@ -18,78 +18,97 @@ jobs:
       contents: write
     env:
       GH_REPO: ${{ github.repository }}
-      VERSION: v0.1.12
-      # Temporary file transfer commit. The source branch never contains compiled packages.
-      INPUT_COMMIT: fa2e465b46c88b11c4271dd624d180855fdc3789
+      VERSION: v0.1.14
+      INPUT_COMMIT: 8c170e034cab966a1aa99896068e95f8e746366d
+      SOURCE_COMMIT: 493784097d648026e2e1efe274b5147c0a2a45f6
     steps:
-      - name: Fetch the three locally tested files and verify their SHA-256 digests
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > SHA256SUMS.txt <<'SUMS'
-          3e8a4a569e219b988d72739ec94c92a35c90ca3326cf5800552c00fa685a57bb  WanderDial-0.1.12.apk
-          de5488e1ac853824e2f665bf1cd94e43edae5692304c187aa155874dfda1303a  WanderDial-Windows-x64-0.1.12.zip
-          bc747bf4a32982330fed40a31f33a7375c3fff177ceb79cf3caeeb185fa3721d  WanderDial-Chrome-Edge-0.1.12.zip
-          SUMS
-          curl --fail --silent --show-error --location --retry 4 --max-time 180 \
-            "https://codeload.github.com/$GH_REPO/zip/$INPUT_COMMIT" -o transfer.zip
-          while read -r hash name; do
-            unzip -p transfer.zip "*/transfer0112/$name.??" > "$name"
-          done < SHA256SUMS.txt
-          sha256sum --check --strict SHA256SUMS.txt
-          unzip -tq WanderDial-Windows-x64-0.1.12.zip
-          unzip -tq WanderDial-Chrome-Edge-0.1.12.zip
-      - name: Publish with the exact source revision
+      - name: Verify the existing release, desktop packages and signed mobile builds
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          cat > notes.md <<'NOTES'
-          ## 世界之声 · WanderDial 0.1.12
-
-          **转动旋钮，漫游世界。**<br>
-          **Turn the dial. Wander the world.**
-
-          [中文官网](https://thehandsomecatwantsacutefish.github.io/WanderDial/) · [English website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/) · [源码与安装指南](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/tree/v0.1.12) · [English guide](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/blob/v0.1.12/README.en.md)
-
-          **本次更新**
-          - 修复部分安卓手机上应用名称只显示「世界…」的问题。中文界面上方是「世界之声」，下方是较小的「WanderDial」，两行左对齐。英文界面保留单行英文名。
-          - 顶栏会根据可用宽度调整字号。屏幕较窄或系统字号较大时，搜索、定时关闭和添加电台按钮仍保留在右侧。
-          - Windows 和 Chrome / Edge 扩展仅同步版本号。已使用 0.1.11 的电脑端用户无需升级。
-
-          **What’s new**
-          - Fixed a clipped app name on Android. In the Chinese interface, 世界之声 now appears above a smaller, left-aligned WanderDial. The English interface keeps WanderDial on one line.
-          - The title adapts to the available space on narrow screens and at larger font sizes. Search, sleep timer and add station stay on the right.
-          - The Windows app and the Chrome / Edge extension only received a version bump. You can keep using 0.1.11 on desktop.
-
-          | 平台 · Platform | 下载 · Download | 升级 · Upgrade |
-          | --- | --- | --- |
-          | Android 8.0+ | [签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-0.1.12.apk) | 直接覆盖安装。Install over the existing app. |
-          | Windows 10 / 11 x64 | [便携版 · Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-Windows-x64-0.1.12.zip) | 退出旧版，完整解压到新文件夹，运行 `WanderDial.exe`。Quit the old app, extract to a fresh folder and run `WanderDial.exe`. |
-          | Chrome / Edge | [浏览器扩展 · Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-Chrome-Edge-0.1.12.zip) | 解压到原文件夹，重新加载扩展，保留收藏。Extract into the same folder and reload the extension to keep your favorites. |
-
-          **电台更新 · Station updates**
-
-          在「播放源更新」或「设置与更新」里选择自动切换、GitHub 直连或 jsDelivr 镜像。也可导入[最新离线包](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/catalog-v1/WanderDial-stations.airdial)。旧版的 `.airdial` 文件仍可导入。更新电台无需重装应用。
-
-          Open Station updates or Settings to refresh the catalog through GitHub or jsDelivr, or import the [offline catalog](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/catalog-v1/WanderDial-stations.airdial). Existing `.airdial` files are still supported.
-
-          Windows 版未进行代码签名，需 .NET Framework 4.8 和 WebView2。The Windows player is unsigned and requires .NET Framework 4.8 and WebView2.
-
-          Android 签名证书 SHA-256 · Android signing certificate SHA-256<br>
-          `3c88182ef014171aa9f5ba302bea51383daf917a833514c93edd79f761c773e2`
-          NOTES
-          # A retry must never replace a published package or change an existing release tag.
-          if gh release view "$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
-            echo "Release already exists. Verifying its public files."
-          else
-            gh release create "$VERSION" --repo "$GH_REPO" --target "$GITHUB_SHA" --latest \
-              --title "世界之声 WanderDial 0.1.12 · 安卓顶栏修复 / Android header fix" --notes-file notes.md \
-              WanderDial-0.1.12.apk WanderDial-Windows-x64-0.1.12.zip WanderDial-Chrome-Edge-0.1.12.zip SHA256SUMS.txt
+          gh api "repos/$GH_REPO/releases/tags/$VERSION" > before.json
+          jq -e '.id == 490665447 and .tag_name == "v0.1.14" and (.draft or .prerelease or .immutable | not)' before.json
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$VERSION"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$VERSION" --jq .object.sha)" = "adc5dd643a67fb53a45b1a04333d3d9628870327"
+          gh release download "$VERSION" --dir packages --pattern 'WanderDial-*'
+          cat > SHA256SUMS.txt <<'SUMS'
+          1693aa1b6ef7bbd556a3dae6092a2e33089ee2a3cfa21239417cd89b3e8f60a0  WanderDial-0.1.14-x86_64.AppImage
+          ffbd86b9d58861af66b4d160a52f349d6fff62dcacd3830e917ab99f949ac93f  WanderDial-0.1.14-amd64.deb
+          858021873b6229ce837a56204bd2200b6d4b367d7a92c87b9719536ebefac65e  WanderDial-Windows-x64-0.1.14.zip
+          706c8e8f3c72a27c990c317d435c58b0688cf07b4fe950ce63126e2c6b09f4a5  WanderDial-0.1.14.apk
+          017f806e706d3332d6b7d0fc500bbd69d5865eef5f57d6bcbb9ca2ab0974e8b5  WanderDial-Chrome-Edge-0.1.14.zip
+          SUMS
+          # On retry, verify existing archives without overwriting them.
+          if [[ ! -f packages/WanderDial-0.1.14.apk || ! -f packages/WanderDial-Chrome-Edge-0.1.14.zip ]]; then
+            curl --fail --silent --show-error --location --retry 4 --max-time 180 \
+              "https://codeload.github.com/$GH_REPO/zip/$INPUT_COMMIT" -o transfer.zip
+            for name in WanderDial-0.1.14.apk WanderDial-Chrome-Edge-0.1.14.zip; do
+              if [[ ! -f packages/$name ]]; then
+                unzip -p transfer.zip "*/transfer0114/$name.??" > "packages/$name"
+              fi
+            done
           fi
-          test "$(gh release view "$VERSION" --repo "$GH_REPO" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
-          gh release download "$VERSION" --repo "$GH_REPO" --dir readback \
-            --pattern 'WanderDial-*' --pattern 'SHA256SUMS.txt'
-          cmp SHA256SUMS.txt readback/SHA256SUMS.txt
+          (cd packages && sha256sum --check --strict ../SHA256SUMS.txt)
+          unzip -tq packages/WanderDial-Chrome-Edge-0.1.14.zip
+          unzip -p packages/WanderDial-Chrome-Edge-0.1.14.zip manifest.json | jq -e '.version == "0.1.14"'
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs packages/WanderDial-0.1.14.apk > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 3c88182ef014171aa9f5ba302bea51383daf917a833514c93edd79f761c773e2' cert.txt
+      - name: Add Android and the extension to the existing release and verify public files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in WanderDial-0.1.14.apk WanderDial-Chrome-Edge-0.1.14.zip; do
+            if ! jq -e --arg name "$name" '.assets[] | select(.name == $name)' before.json >/dev/null; then
+              gh release upload "$VERSION" "packages/$name"
+            fi
+          done
+          gh release download "$VERSION" --dir readback --pattern 'WanderDial-*0.1.14*'
           (cd readback && sha256sum --check --strict ../SHA256SUMS.txt)
+          # Do not touch the desktop assets or move the original desktop tag.
+          if ! gh release download "$VERSION" --pattern SHA256SUMS.txt --output current.txt || ! cmp -s current.txt SHA256SUMS.txt; then
+            gh release upload "$VERSION" SHA256SUMS.txt --clobber
+          fi
+          gh release download "$VERSION" --pattern SHA256SUMS.txt --output published.txt
+          cmp SHA256SUMS.txt published.txt
+
+          cat > notes.md <<'NOTES'
+          ## 世界之声 0.1.14
+
+          **Android、Windows、Linux 和 Chrome / Edge 扩展均已更新到 0.1.14。** 已安装本版 Windows 或 Linux 的用户可以继续使用原安装包。
+
+          - **Android** 首次启动时可先听 80 个电台。直接覆盖安装已签名的 APK 即可保留收藏和设置。
+          - **Chrome / Edge** 打开弹窗即可从 100 个电台中选台，完整目录加载时可继续播放、搜索和收藏。升级时请解压到原文件夹，在扩展管理页点击「重新加载」。
+          - 安卓和扩展在切换语言、更新目录或取消收藏时保留浏览位置。自动检查目录失败后，15 分钟后再次打开应用即可重试。
+          - **Windows 和 Linux** 打开后可先听 100 个内置电台。Linux 播放 HLS 时逐段接收数据，切台后释放旧连接。
+          - Windows 请完整解压 ZIP 后运行 `WanderDial.exe`。Ubuntu 和 Debian 可用 `sudo apt install ./WanderDial-0.1.14-amd64.deb`。使用 AppImage 前请赋予执行权限。
+
+          ## WanderDial 0.1.14
+
+          **Android, Windows, Linux and the Chrome / Edge extension are all on 0.1.14.** The Windows and Linux packages are unchanged since the initial 0.1.14 release.
+
+          - **Android** offers 80 stations on first launch while the catalog loads. Install the signed APK over your current app to keep favorites and settings.
+          - **Chrome / Edge** opens with 100 stations. Listen, search and save favorites as the full catalog loads. To upgrade, extract the ZIP into the original folder and reload it in the extensions manager.
+          - Android and the extension keep your place after language changes, catalog updates and favorite removals. If an automatic check fails, reopen the player after 15 minutes to retry.
+          - **Windows and Linux** start with 100 stations. Linux plays HLS data as it arrives and closes old connections when you switch stations.
+          - On Windows, extract the full ZIP and run `WanderDial.exe`. On Ubuntu or Debian, use `sudo apt install ./WanderDial-0.1.14-amd64.deb`. Make the AppImage executable before launching.
+
+          [中文官网](https://thehandsomecatwantsacutefish.github.io/WanderDial/) · [English website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)
+          NOTES
+          echo >> notes.md
+          echo "[Android 与扩展源码 · Android and extension source](https://github.com/$GH_REPO/tree/$SOURCE_COMMIT) · [桌面版源码 · Desktop source](https://github.com/$GH_REPO/tree/$VERSION)" >> notes.md
+          gh release edit "$VERSION" --title '世界之声 WanderDial 0.1.14 · Android, Windows, Linux & Chrome / Edge' --notes-file notes.md
+
+          # Retire only the duplicate 0.1.12 attachments after checking their original release.
+          for name in WanderDial-0.1.12.apk WanderDial-Chrome-Edge-0.1.12.zip; do
+            if [[ -f packages/$name ]]; then
+              gh release download v0.1.12 --dir original --pattern "$name"
+              cmp "packages/$name" "original/$name"
+              gh release delete-asset "$VERSION" "$name" --yes
+            fi
+          done
+          gh release view "$VERSION" --json assets,url --jq '{url, assets: [.assets[].name]}'
