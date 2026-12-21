@@ -3,13 +3,34 @@
 <img src="windows.png" width="620" alt="世界之声 Windows 主窗口">
 <img src="extension.png" width="230" alt="世界之声浏览器扩展弹窗">
 
-从 [GitHub Releases](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest) 的 Assets 下载对应平台的压缩包。名称带有 Source code 的压缩包供开发者使用。
+从 [GitHub Releases](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest) 的 Assets 下载对应平台的文件。名称带有 Source code 的压缩包供开发者使用。
 
 ## Windows 便携版
 
 适用于 64 位 Windows 10 / 11，需 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。完整解压到可写文件夹，保留同目录下的 DLL 和 ui 子目录。双击 WanderDial.exe 启动。此版没有 Windows 代码签名。可在 PowerShell 用 `Get-FileHash 文件路径` 比对发布页的 SHA256SUMS.txt。
 
 点击最小化会隐藏到系统托盘。双击托盘图标可以恢复窗口，右键可以停止或退出。点击窗口关闭按钮会结束收听。收藏、偏好和更新目录保存在当前用户的 `%LOCALAPPDATA%\AirDial` 下。
+
+## Linux 桌面版
+
+适用于 x86-64 桌面。两种格式共用 Windows 版的播放器界面和内置电台目录，选择一种即可。以下命令在下载目录执行。
+
+**DEB** 适用于 Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 桌面。安装后在应用菜单中搜索「世界之声」或 WanderDial，也可在终端运行 `wanderdial`。
+
+```sh
+sudo apt install ./WanderDial-0.1.13-amd64.deb
+```
+
+**AppImage** 适用于允许非特权用户命名空间的桌面环境。无需安装 DEB。
+
+```sh
+chmod +x WanderDial-0.1.13-x86_64.AppImage
+./WanderDial-0.1.13-x86_64.AppImage
+```
+
+如果提示缺少 FUSE，可运行 `./WanderDial-0.1.13-x86_64.AppImage --appimage-extract-and-run`。这只改变文件解压方式。若系统限制用户命名空间，请选 DEB 并保留系统的沙箱设置。
+
+两种格式共用当前用户的配置。桌面提供托盘时可通过托盘菜单恢复窗口、停止播放或退出。没有托盘时，最小化会保留任务栏入口。直接关闭窗口会停止播放。
 
 ## Chrome 或 Edge 桌面版
 
@@ -26,7 +47,7 @@
 
 ## 界面语言
 
-打开「设置与更新 / Settings」，顶部可以选择「跟随系统」「简体中文」或「English」。Windows 默认跟随系统界面语言，浏览器扩展跟随浏览器界面语言。英文环境下电台名称保留原文。设置会保存在本机，修改时不需要重新开始收听。同一浏览器配置中的弹窗和完整播放器会同步切换。
+打开「设置与更新 / Settings」，顶部可以选择「跟随系统」「简体中文」或「English」。Windows 和 Linux 默认跟随系统界面语言，浏览器扩展跟随浏览器界面语言。英文环境下电台名称保留原文。设置会保存在本机，修改时不需要重新开始收听。同一浏览器配置中的弹窗和完整播放器会同步切换。
 
 ## 搜索和更新
 

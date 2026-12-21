@@ -7,16 +7,16 @@ Turn the dial. Wander the world.
 
 **简体中文**　|　[English](README.en.md)　·　[官方网站](https://thehandsomecatwantsacutefish.github.io/WanderDial/)　·　[在线收听](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)　·　[最新版本](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[反馈问题](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
 
-世界之声（英文名 WanderDial，读作「Wander Dial」）是一款免费的网络收音机，收录全球 55,000 多个广播电台。你可以在 **iPhone、iPad 和电脑**上使用网页版（PWA），也可以下载 **Android、Windows** 版或 **Chrome / Edge** 扩展。通勤时听本地交通广播，工作时打开法国 FIP，或在睡前听一会儿 Jazz24。无需注册，无应用内广告，支持简体中文和英文。
+世界之声（英文名 WanderDial，读作「Wander Dial」）是一款免费的网络收音机，收录全球 55,000 多个广播电台。你可以在 **iPhone、iPad 和电脑**上使用网页版（PWA），也可以下载 **Android、Windows、Linux** 版或 **Chrome / Edge** 扩展。通勤时听本地交通广播，工作时打开法国 FIP，或在睡前听一会儿 Jazz24。无需注册，无应用内广告，支持简体中文和英文。
 
 各端共用一份电台目录。**同一个电台的多条播放地址会合并为备用线路**，连接失败时播放器自动尝试下一条。目录可离线搜索，收听直播需要联网。
 
 <p align="center">
   <img src="docs/home.png" width="14%" alt="Android 版的发现电台页面">
-  <img src="docs/windows.png" width="44%" alt="Windows 版正在播放 Jazz24，下面是电台列表">
+  <img src="docs/windows.png" width="44%" alt="Windows 和 Linux 共用的桌面界面正在播放 Jazz24，下面是电台列表">
   <img src="docs/extension.png" width="22%" alt="浏览器扩展正在收听 Jazz24">
   <img src="docs/pwa.png" width="14.5%" alt="手机网页版（PWA）正在播放 Jazz24，下方是可选的电台">
-  <br><sub>Android · Windows · Chrome / Edge · 网页版（PWA）</sub>
+  <br><sub>Android · Windows / Linux · Chrome / Edge · 网页版（PWA）</sub>
 </p>
 
 ## [在线收听 · 网页版（PWA）](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
@@ -38,27 +38,43 @@ iPad 也可以通过 Safari 的共享菜单添加。电脑上的 Chrome 和 Edge
 - **锁屏与后台**　开始收听后，可在支持的设备上通过锁定屏幕或控制中心暂停、继续播放。后台播放和睡眠定时受系统限制。
 - **本地数据**　收藏和设置保存在本机，清除网站数据可能导致它们丢失。
 
-## 0.1.12 更新
+## 0.1.13 更新
 
-- **安卓顶栏**　修复部分手机上应用名只显示「世界…」的问题。中文界面把「世界之声」和下方小一号的「WanderDial」左对齐，英文界面仍单行显示「WanderDial」。
-- **窄屏和大字号**　名称会根据可用空间调整字号，右侧的搜索、定时关闭和添加电台按钮保留原位。
-- **Windows 和浏览器扩展**　仅同步版本号。已安装 0.1.11 的用户无需升级。
+- **新增 Linux 桌面版**　提供 x86-64 AppImage 和 DEB。界面、快捷键、收藏、定时停止、自动换源和目录更新与 Windows 版一致。
+- **其他平台**　Android、Windows 和 Chrome / Edge 沿用 0.1.12 原安装包，已安装的用户无需重新下载。
 
 ## 下载与安装
 
 从旧版升级时，安卓直接覆盖安装。Windows 先退出旧版，再解压到新文件夹并打开 `WanderDial.exe`。浏览器扩展请解压到原文件夹并重新加载，以保留收藏和设置。
 
-**[从世界之声官网下载最新正式版](https://thehandsomecatwantsacutefish.github.io/WanderDial/#downloads)**。官网会在发布新版后自动更新下载链接和校验值。下表保留 0.1.12 的 GitHub 直链。
+**[从世界之声官网下载最新正式版](https://thehandsomecatwantsacutefish.github.io/WanderDial/#downloads)**。官网会在发布新版后自动更新下载链接和校验值。下表提供 0.1.13 的 GitHub 直链。
 
-| 平台 | 0.1.12 正式版 | 安装方法 |
+| 平台 | 0.1.13 正式版 | 安装方法 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-0.1.12.apk) | 在手机上打开 APK，按提示安装。 |
-| Windows 10 / 11 x64 | [便携版 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-Windows-x64-0.1.12.zip) | 完整解压，双击 `WanderDial.exe`。请保留同目录的 DLL 和 `ui` 文件夹。 |
-| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-Chrome-Edge-0.1.12.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
+| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.12.apk) | 在手机上打开 APK，按提示安装。 |
+| Windows 10 / 11 x64 | [便携版 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Windows-x64-0.1.12.zip) | 完整解压，双击 `WanderDial.exe`。请保留同目录的 DLL 和 `ui` 文件夹。 |
+| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-x86_64.AppImage) | 便携版，赋予执行权限后运行。 |
+| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-amd64.deb) | 使用 APT 安装，从应用菜单启动。 |
+| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Chrome-Edge-0.1.12.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
 
-[发布说明与源码](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.12) · [SHA-256 校验值](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/SHA256SUMS.txt) · [电脑端详细指南](docs/desktop.md)
+[发布说明与源码](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.13) · [SHA-256 校验值](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/SHA256SUMS.txt) · [电脑端详细指南](docs/desktop.md)
 
 Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。程序尚未进行 Windows 代码签名，首次启动可能显示未知发布者提示。
+
+**安装 Linux 版**
+
+在下载目录中选择一种方式即可。Ubuntu 24.04 等限制用户命名空间的系统推荐使用 **DEB**。AppImage 需要系统允许用户命名空间，若仅缺少 FUSE，可在运行命令后加 `--appimage-extract-and-run`。
+
+```sh
+# Ubuntu / Debian
+sudo apt install ./WanderDial-0.1.13-amd64.deb
+```
+
+```sh
+# AppImage
+chmod +x WanderDial-0.1.13-x86_64.AppImage
+./WanderDial-0.1.13-x86_64.AppImage
+```
 
 **安装浏览器扩展**
 
@@ -71,7 +87,7 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 应用默认跟随系统语言。中文环境显示简体中文，其他语言环境显示英文。浏览器扩展以浏览器的界面语言为准。
 
 - **Android**　点右上角「＋」→「界面语言 · Language」，也可以点左上角应用名称进入「关于」后选择语言。
-- **Windows、浏览器扩展和网页版**　打开「设置与更新 / Settings」，在顶部选择语言。
+- **Windows、Linux、浏览器扩展和网页版**　打开「设置与更新 / Settings」，在顶部选择语言。
 
 可以选择「跟随系统」「简体中文」或「English」。每个客户端会记住自己的选择。地区、类型和操作提示随界面切换，电台原名、自建名称、收藏和历史保持不变。旧版用户需要先升级应用，单独更新目录不会增加语言选项。扩展升级时请将文件解压到原文件夹，再到扩展管理页重新加载。
 
@@ -80,7 +96,7 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 - **找电台**　点「全球」选择国家或地区，选择「中国」后可继续按地区筛选。地区列表中的中国香港、中国澳门、中国台湾均可按完整名称搜索。也可以搜索台名、地区或类型，试试 `英国 BBC`。电脑上按 `Ctrl+K` 可直接搜索。
 - **切换播放源**　点播放器爱心右侧的双箭头（⇄），即可查看和选择同一电台的其他线路。开播或播放中连续 5 秒无响应时，播放器会尝试下一条线路。只有一个源时会重试一次。多条线路都失败时，可以点「重新连接」或「选择播放源」。仍可长按安卓电台或点击「···」查看详情。
 - **收藏与定时**　点爱心收藏电台，在「最近」里找回听过的电台。点月亮可设置 15 至 120 分钟后停止播放。
-- **后台播放**　Android 支持系统媒体控制。Windows 最小化后可在系统托盘控制播放。关闭扩展弹窗后，保持浏览器运行即可继续收听。
+- **后台播放**　Android 支持系统媒体控制。Windows 和支持托盘的 Linux 桌面可从托盘恢复窗口或停止播放。没有托盘时，Linux 版保留任务栏入口。关闭扩展弹窗后，保持浏览器运行即可继续收听。
 - **添加自己的电台**　点「＋」输入 HTTPS 直播地址，或导入 UTF-8 编码的 M3U 电台列表。网页版只支持 HTTPS，其他版本也支持 HTTP。每次最多 1 MB、1,000 个电台。HLS 直播请直接粘贴播放地址。
 
 ### 电脑端快捷键
@@ -96,7 +112,7 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 
 ## 电台从哪里来
 
-目录基于 [Radio Browser](https://www.radio-browser.info/) 社区的公开数据。下表是 **0.1.12 随包目录**在 2026 年 12 月 16 日的快照，在线更新后的数量会变化。
+目录基于 [Radio Browser](https://www.radio-browser.info/) 社区的公开数据。下表是 **0.1.12 和 0.1.13 随包目录**在 2026 年 12 月 16 日的快照，在线更新后的数量会变化。
 
 | 范围与检测记录 | 电台 | 播放线路 | 有备用线路的电台 |
 | --- | ---: | ---: | ---: |
@@ -110,11 +126,11 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 
 从 0.1.3 起，应用在启动或回到前台时自动检查目录更新，每 24 小时最多一次。目录有变化时，客户端会下载约 6 MB 的文件，校验通过后再切换。更新失败时仍可使用本机目录。**更新电台列表无需重新安装应用**，网页版会在旧页面全部关闭后启用已缓存的新版本。其他客户端升级仍需下载新版安装包。
 
-各端都可以手动检查、查看上次检查时间或关闭自动更新。Android 用户点右上角「＋」或左上角「世界之声」，选择「播放源更新」。在 Windows、浏览器扩展和网页版中，打开「设置与更新」即可。
+各端都可以手动检查、查看上次检查时间或关闭自动更新。Android 用户点右上角「＋」或左上角「世界之声」，选择「播放源更新」。在 Windows、Linux、浏览器扩展和网页版中，打开「设置与更新」即可。
 
 **播放源更新**（0.1.8 起支持镜像和离线包）
 
-- Android 点「＋」→「播放源更新」。Windows 和扩展打开「设置与更新」。点「立即更新」可以随时检查，关闭每日自动检查也能使用。
+- Android 点「＋」→「播放源更新」。Windows、Linux 和扩展打开「设置与更新」。点「立即更新」可以随时检查，关闭每日自动检查也能使用。
 - 「自动切换」先连接 GitHub，失败后尝试 jsDelivr。也可以固定选「GitHub 直连」或「jsDelivr 镜像」。镜像有时会比 GitHub 稍晚同步，实际可用性取决于网络。
 - 如果两条线路都不可用，请能访问 GitHub 的朋友[下载最新离线包](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/catalog-v1/WanderDial-stations.airdial)，把 `WanderDial-stations.airdial` 传给你。点「导入离线包」，选择收到的文件。只导入可信文件。导入不需要访问 GitHub，也不会覆盖自建电台。M3U 自建列表请从「＋」单独导入。
 
@@ -128,10 +144,10 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 
 ## 构建与维护
 
-源码包含 Android 客户端 `app/`、Windows 和扩展共用的界面与播放器 `clients/`，以及目录生成和检测脚本 `scripts/`。仓库已包含 `app/src/main/assets/stations.pack`，这是经 gzip 压缩的 SQLite 目录，构建客户端时无需重新检测电台。
+源码包含 Android 客户端 `app/`、Windows、Linux 和扩展共用的界面与播放器 `clients/`，以及目录生成和检测脚本 `scripts/`。仓库已包含 `app/src/main/assets/stations.pack`，这是经 gzip 压缩的 SQLite 目录，构建客户端时无需重新检测电台。
 
 <details>
-<summary><strong>构建 Android、Windows 和浏览器扩展</strong></summary>
+<summary><strong>构建 Android、Windows、Linux 和浏览器扩展</strong></summary>
 
 ### Android
 
@@ -151,6 +167,16 @@ Linux 和 macOS 将命令开头换成 `./gradlew`。Robolectric 测试覆盖检�
 使用 Node.js 24，运行 `npm ci --prefix clients --ignore-scripts` 和 `node clients/build-pwa.mjs`，将 `build/site/play/` 部署到 HTTPS 网站的独立子目录。构建时提取 HTTPS 线路，将前 100 个电台随播放器一起加载。完整目录在后台下载，校验后存入 IndexedDB。服务工作线程缓存播放器和离线导入工具，不重复下载电台目录，也不缓存直播。目录更新仍可使用 GitHub 的 `airdial-data` 分支、jsDelivr 或离线包。
 
 官网构建完成后，在 `clients` 目录运行 `npx playwright install chromium webkit` 和 `node test-pwa.mjs`，检查主屏幕入口、语言切换、换源和离线启动。
+
+### Linux x86-64
+
+使用 Node.js 24、npm、curl、unzip、dpkg 和 squashfs-tools。在仓库根目录运行以下命令，两个包会生成在 `out/linux/`。播放器与 Windows 版共用 `clients/ui/`。[Linux 工作流](.github/workflows/linux.yml) 包含完整的构建依赖和两个包的运行测试。
+
+```sh
+npm ci --prefix clients --ignore-scripts
+node --test clients/linux/test.cjs
+bash clients/linux/build.sh
+```
 
 ### Windows 与扩展
 
@@ -193,7 +219,7 @@ python scripts/filter_world.py out/cn.pack out/world.jsonl app/src/main/assets/s
 <details>
 <summary><strong>签名与发布</strong></summary>
 
-GitHub Actions 分开处理 [Android 构建](.github/workflows/android.yml)、[目录更新](.github/workflows/catalog.yml)和[安装包发布](.github/workflows/publish.yml)。发布密钥保留在本机。可使用 Android Studio 签名，或在 Windows 上运行 `./scripts/sign.ps1` 为已构建的发布包签名。
+GitHub Actions 分开处理 [Android 构建](.github/workflows/android.yml)、[Linux 构建与播放测试](.github/workflows/linux.yml)、[目录更新](.github/workflows/catalog.yml)和[安装包发布](.github/workflows/publish.yml)。发布密钥保留在本机。可使用 Android Studio 签名，或在 Windows 上运行 `./scripts/sign.ps1` 为已构建的发布包签名。
 
 仅在为全新应用创建签名凭据时使用 `./scripts/sign.ps1 -Initialize`。后续更新请沿用原有凭据，递增 `app/build.gradle` 中的版本号。凭据默认保存在当前用户的 `.android/airdial-signing` 中，请加密备份密钥和密码文件，切勿提交或上传到 Releases。
 
@@ -203,6 +229,6 @@ GitHub Actions 分开处理 [Android 构建](.github/workflows/android.yml)、[�
 
 ## 致谢与权利说明
 
-感谢 [Radio Browser 社区](https://www.radio-browser.info/) 提供公开目录。Android 使用 [AndroidX Media3](https://developer.android.com/media/media3/session/background-playback)，电脑端使用 WebView2、hls.js 和 sql.js 等组件。相关许可见[第三方说明](docs/NOTICE.md)。项目目前未为原创代码指定许可证。
+感谢 [Radio Browser 社区](https://www.radio-browser.info/) 提供公开目录。Android 使用 [AndroidX Media3](https://developer.android.com/media/media3/session/background-playback)，电脑端使用 WebView2、Electron、hls.js 和 sql.js 等组件。相关许可见[第三方说明](docs/NOTICE.md)。项目目前未为原创代码指定许可证。
 
 目录数据的许可不涵盖广播节目、台名或商标。世界之声不绕过付费、登录或地区限制。请遵守所在地规则及电台条款，分发前核对所需授权。权利人可通过 [Issues](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues) 联系维护者更正或移除条目。

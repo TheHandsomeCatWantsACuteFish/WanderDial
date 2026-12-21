@@ -222,7 +222,9 @@
     if (navigator.mediaSession) {
       try {
         navigator.mediaSession.metadata = new MediaMetadata({title: station.name, artist: 'WanderDial',
-          artwork: (web ? [192,512] : [128]).map(size => ({src: new URL(size+'.png',location.href).href,
+          artwork: (web ? [192,512] : [128]).map(size => ({
+            src: location.protocol === 'wanderdial:' ? document.querySelector('link[rel=icon]').href :
+              new URL(size+'.png',location.href).href,
             sizes: size+'x'+size,type:'image/png'}))})
       } catch { /* A missing metadata API should not disable transport controls. */ }
       const action = (key,handler) => {

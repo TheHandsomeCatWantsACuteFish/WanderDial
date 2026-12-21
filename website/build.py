@@ -32,8 +32,12 @@ def downloads(release, directory):
             digest, name = row.split()
             sums[name] = digest
     version = tag[1:]
-    names = [f"WanderDial-{version}.apk", f"WanderDial-Windows-x64-{version}.zip",
-             f"WanderDial-Chrome-Edge-{version}.zip"]
+    # The first Linux release carries forward the exact signed APK and desktop ZIPs.
+    other = "0.1.12" if version == "0.1.13" else version
+    names = [f"WanderDial-{other}.apk", f"WanderDial-Windows-x64-{other}.zip",
+             f"WanderDial-Chrome-Edge-{other}.zip"]
+    if tuple(map(int, version.split("."))) >= (0, 1, 13):
+        names += [f"WanderDial-{version}-x86_64.AppImage", f"WanderDial-{version}-amd64.deb"]
     prefix = f"{REPO}/releases/download/{tag}/"
     files = []
     for name in names:
@@ -48,7 +52,8 @@ def downloads(release, directory):
             raise ValueError(f"Unexpected GitHub digest: {name}")
         if asset.get("browser_download_url", prefix + name) != prefix + name:
             raise ValueError("Unexpected release origin or file name")
-        files.append((prefix + name, f"{len(data)/1_000_000:.1f} MB", name[-3:].upper()))
+        kind = "AppImage" if name.endswith(".AppImage") else name.rsplit(".", 1)[1].upper()
+        files.append((prefix + name, f"{len(data)/1_000_000:.1f} MB", kind))
     return version, files, prefix + "SHA256SUMS.txt"
 
 
@@ -62,11 +67,15 @@ def render(lang, version, files, checksums):
     strings = json.loads((HERE / f"{lang}.json").read_text(encoding="utf-8"))
     names = ("android", "windows", "extension")
     cards = []
-    for i, (link, size, kind) in enumerate(files):
+    for i, (link, size, kind) in enumerate(files[:3]):
         cards.append(Template((HERE / "platform.html").read_text(encoding="utf-8")).substitute(
             id=names[i], platform=PLATFORMS[i], requirement=strings["requirements"][i],
             download=strings["download"], url=link, size=size, kind=kind,
             instructions=strings["instructions"][i], guide=strings["guide"]))
+    if len(files) == 5:
+        cards.append(Template((HERE / "linux.html").read_text(encoding="utf-8")).substitute(
+            strings, appimage=files[3][0], appsize=files[3][1], deb=files[4][0], debsize=files[4][1],
+            version=version))
     faq = "".join(f'<details><summary>{q}</summary><p>{a}</p></details>'
                   for q,a in strings["questions"])
     screens = []
@@ -80,7 +89,8 @@ def render(lang, version, files, checksums):
         "name": "世界之声" if zh else "WanderDial",
         "alternateName": ["WanderDial" if zh else "世界之声", "Wander Dial"],
         "url": BASE + path, "inLanguage": ["zh-CN","en"], "applicationCategory": "MultimediaApplication",
-        "operatingSystem": "Android, Windows, iOS, iPadOS, Chrome, Edge", "softwareVersion": version,
+        "operatingSystem": "Android, Windows, iOS, iPadOS, Chrome, Edge" + (", Linux" if len(files) == 5 else ""),
+        "softwareVersion": version,
         "installUrl": BASE + "play/",
         "description": strings["description"], "image": BASE + "assets/logo.svg",
         "screenshot": [BASE + f"assets/{key}{img_suffix}.png" for key in IMAGES],

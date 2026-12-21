@@ -16,10 +16,15 @@ class SiteTest(unittest.TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-        self.release = {"tag_name": "v9.8.7", "prerelease": False, "draft": False}
-        self.prefix = build.REPO + "/releases/download/v9.8.7/"
-        names = ["WanderDial-9.8.7.apk", "WanderDial-Windows-x64-9.8.7.zip",
-                 "WanderDial-Chrome-Edge-9.8.7.zip"]
+        self.make_release("9.8.7", "9.8.7")
+
+    def make_release(self, version, other, linux=True):
+        self.release = {"tag_name": "v" + version, "prerelease": False, "draft": False}
+        self.prefix = build.REPO + f"/releases/download/v{version}/"
+        names = [f"WanderDial-{other}.apk", f"WanderDial-Windows-x64-{other}.zip",
+                 f"WanderDial-Chrome-Edge-{other}.zip"]
+        if linux:
+            names.extend([f"WanderDial-{version}-x86_64.AppImage", f"WanderDial-{version}-amd64.deb"])
         assets = []
         sums = []
         for name in names:
@@ -56,6 +61,11 @@ class SiteTest(unittest.TestCase):
                 self.assertIn('"softwareVersion": "9.8.7"', page)
                 schema = json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
                 self.assertEqual(schema["installUrl"], build.BASE + "play/")
+                self.assertIn("Linux", schema["operatingSystem"])
+                self.assertEqual(len(schema["downloadUrl"]), 5)
+                self.assertIn('id="download-linux"', page)
+                self.assertIn('chmod +x WanderDial-9.8.7-x86_64.AppImage', page)
+                self.assertIn('sudo apt install ./WanderDial-9.8.7-amd64.deb', page)
                 self.assertIn('href="#panel-pwa"', page)
                 self.assertEqual(page.count('href="#panel-'), len(build.IMAGES))
                 prefix = "../" if path else "./"
@@ -72,6 +82,16 @@ class SiteTest(unittest.TestCase):
                 self.assertIn("Wander Dial", page.split("<body>")[1])
                 for asset in self.release["assets"]:
                     self.assertEqual(page.count(f'href="{self.prefix}{asset["name"]}"'), 1)
+
+    def test_first_linux_release_and_previous_release(self):
+        self.make_release("0.1.12", "0.1.12", linux=False)
+        self.assertEqual(len(build.downloads(self.release, self.folder)[1]), 3)
+        self.make_release("0.1.13", "0.1.12")
+        files = build.downloads(self.release, self.folder)[1]
+        self.assertEqual([file[2] for file in files], ["APK", "ZIP", "ZIP", "AppImage", "DEB"])
+        for asset in self.release["assets"][3:5]:
+            with patch.dict(asset, state="new"), self.assertRaisesRegex(ValueError, "not uploaded"):
+                build.downloads(self.release, self.folder)
 
     def test_skip_previews_and_station_catalog(self):
         for changes in [dict(draft=True), dict(prerelease=True), dict(tag_name="catalog-v1")]:

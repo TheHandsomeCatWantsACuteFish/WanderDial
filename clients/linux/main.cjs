@@ -11,6 +11,8 @@ const types = {'.html':'text/html; charset=UTF-8','.js':'text/javascript; charse
   '.css':'text/css; charset=UTF-8','.png':'image/png','.wasm':'application/wasm'}
 let win, tray
 app.enableSandbox()
+const locale = process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || ''
+if (/^zh([_.-]|$)/i.test(locale)) app.commandLine.appendSwitch('lang','zh-CN')
 if (smoke) app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wanderdial-test-')))
 protocol.registerSchemesAsPrivileged([{scheme:'wanderdial',
   privileges:{standard:true,supportFetchAPI:true,corsEnabled:true,stream:true}}])

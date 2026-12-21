@@ -1,0 +1,13 @@
+<article class="package" id="download-linux">
+  <svg class="platform-icon" aria-hidden="true"><use href="#linux"/></svg>
+  <div><h3>Linux</h3><p>$linux_requirement</p></div>
+  <a class="file" href="$appimage" aria-label="$download Linux AppImage · $appsize"><span><svg aria-hidden="true"><use href="#get"/></svg>$download AppImage</span><small>$appsize</small></a>
+  <a class="file" href="$deb" aria-label="$download Linux DEB · $debsize"><span><svg aria-hidden="true"><use href="#get"/></svg>$download DEB</span><small>$debsize</small></a>
+  <details>
+    <summary>$guide</summary>
+    <p><strong>AppImage</strong> $appimage_help</p>
+    <code>chmod +x WanderDial-$version-x86_64.AppImage<br>./WanderDial-$version-x86_64.AppImage</code>
+    <p><strong>DEB</strong> $deb_help</p>
+    <code>sudo apt install ./WanderDial-$version-amd64.deb</code>
+  </details>
+</article>

@@ -2,7 +2,7 @@ name: WanderDial Linux
 on:
   push:
     branches: [main, codex/linux-desktop]
-    paths: ['clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/linux.yml', 'website/**']
+    paths: ['clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/linux.yml']
   pull_request:
     paths: ['clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/linux.yml']
   workflow_dispatch:
@@ -109,7 +109,7 @@ jobs:
           [官网 · Website](https://thehandsomecatwantsacutefish.github.io/WanderDial/) · [English](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)
           NOTES
           gh release create v0.1.13 --target "$GITHUB_SHA" --draft --title '世界之声 WanderDial 0.1.13 · Linux AppImage & DEB' --notes-file notes.md "${files[@]}" SHA256SUMS.txt
-          gh release download v0.1.13 --dir verification
+          gh release download v0.1.13 --dir verification --pattern 'WanderDial-*' --pattern 'SHA256SUMS.txt'
           cmp SHA256SUMS.txt verification/SHA256SUMS.txt
           (cd verification && sha256sum -c SHA256SUMS.txt)
           gh release edit v0.1.13 --draft=false --latest

@@ -5,7 +5,7 @@ on:
     paths: ['website/**', 'docs/*.png', 'clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/website.yml']
   # Releases created by the repository token don't normally trigger the release event.
   workflow_run:
-    workflows: ['Publish signed Android and desktop packages']
+    workflows: ['Publish signed Android and desktop packages', 'WanderDial Linux']
     types: [completed]
     branches: [main]
   release:
@@ -47,7 +47,7 @@ jobs:
           node clients/test-streams.mjs
           node clients/test-web-session.mjs
           node clients/build-pwa.mjs
-      - name: Read the latest stable release and verify all three packages
+      - name: Read the latest stable release and verify every package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

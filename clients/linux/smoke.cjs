@@ -5,9 +5,13 @@ const fs = require('node:fs')
 const {Readable} = require('node:stream')
 const {setTimeout: wait} = require('node:timers/promises')
 const {relay} = require('./bridge.cjs')
+const manifest = Promise.withResolvers()
 
 async function fixture(url,request) {
   const target = url.searchParams.get('url')
+  // Simulate a failed primary route and the same content under a newer revision.
+  if (target?.startsWith('https://cdn.jsdelivr.net/') && target.endsWith('/manifest.json'))
+    return Response.json(await manifest.promise)
   if (!target?.startsWith('https://radio.invalid/')) return new Response(null,{status:503})
   const playlist = '#EXTM3U\n#EXT-X-TARGETDURATION:15\n#EXT-X-VERSION:3\n#EXTINF:15,\ntest.ts\n#EXT-X-ENDLIST\n'
   return relay(target,request,async uri => {
@@ -31,6 +35,19 @@ async function run(win,restore) {
   assert.equal(await js('typeof require'), 'undefined')
   const count = await js("Number(document.getElementById('count').innerText.replace(/[^0-9]/g,''))")
   assert.ok(count > 50000, 'Unexpected bundled catalog size: '+count)
+  const bundled = await js('catalog.manifest')
+  manifest.resolve({...bundled,revision:bundled.revision+1})
+  await until("localStorage.lastRoute && JSON.parse(localStorage.lastRoute)==='cdn'")
+  assert.equal(await js('(async()=> (await cache()).manifest.revision)()'),bundled.revision+1)
+  await js(`(async()=>{
+    const saved = await cache()
+    const header = JSON.stringify({...saved.manifest,revision:saved.manifest.revision+1})
+    const file = new File([header,'\\n',saved.bytes],'test.airdial')
+    await check(true,file)
+  })()`)
+  assert.equal(await js("JSON.parse(localStorage.lastRoute)"),'offline')
+  assert.equal(await js('(async()=> (await cache()).manifest.revision)()'),bundled.revision+2)
+  console.log('PASS: mirror fallback, offline import and persisted catalog')
   for (const lang of ['zh','en']) {
     const selected = await js("(()=>{ const el=document.getElementById('language'); el.value='"+lang+
       "'; el.dispatchEvent(new Event('change')); return document.documentElement.lang })()")
@@ -58,9 +75,12 @@ async function run(win,restore) {
   const start = Date.now()
   await play([[base+'/stall','WAV',0],[base+'/live','WAV',0]])
   await until(state+".status==='live' && "+state+".line===1")
+  assert.equal(await js('navigator.mediaSession.metadata.title'),'Test')
+  assert.ok(await js("navigator.mediaSession.metadata.artwork[0].src.startsWith('data:image/png')"))
   console.log('PASS: automatic failover and audio playback after '+(Date.now()-start)+' ms')
   win.minimize()
   await wait(1300)
+  assert.ok(win.isMinimized() || !win.isVisible())
   assert.equal(await js(state+'.status'),'live')
   restore()
   await js("window.radioCommand({type:'sleep',minutes:0.01})")

@@ -90,6 +90,17 @@ h2{font-size:clamp(32px,3.1vw,46px);line-height:1.27;font-weight:800;letter-spac
 .file{justify-content:space-between;gap:7px;border-radius:10px;background:#e5efe5;font-weight:700;padding:14px 17px;margin-top:25px;transition:transform .2s,background .2s}
 .file span{gap:9px}
 .file small{font-weight:500}
+#download-linux{grid-column:1/-1}
+#download-linux .inline{overflow-wrap:anywhere}
+#download-linux details>code{display:block;overflow-wrap:anywhere;background:#f2f4ee;padding:10px 14px;margin-top:6px;border-radius:8px;font-size:14px;line-height:1.65}
+#download-linux .file+.file{margin-top:10px}
+@media(min-width:736px){
+  .cards #download-linux{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.15fr)}
+  #download-linux .file,#download-linux .file+.file{grid-column:auto;margin-top:0}
+  #download-linux .platform-icon{margin:0}
+  #download-linux p{min-height:auto;text-wrap:pretty}
+  #download-linux>div p{text-wrap:balance}
+}
 .package summary{justify-content:center;font-size:14px;margin-top:14px;color:var(--sub);gap:10px;padding-block:4px}
 summary{display:flex;align-items:center;list-style:none;justify-content:space-between;font-weight:600}
 summary::-webkit-details-marker{display:none}

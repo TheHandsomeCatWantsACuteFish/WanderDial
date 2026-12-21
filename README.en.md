@@ -7,16 +7,16 @@
 
 [简体中文](README.md)　|　**English**　·　[Official website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)　·　[Listen now](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)　·　[Latest release](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/latest)　·　[Report a problem](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues)
 
-WanderDial (pronounced “Wander Dial”) is a free internet radio player with over 55,000 stations worldwide. Listen on **iPhone, iPad or desktop** with the web app (PWA), download the **Android or Windows** app, or install the **Chrome or Edge** extension. Catch local traffic reports on your commute, tune in to FIP from France while you work, or fall asleep to Jazz24. There are no in-app ads or accounts. The interface is available in **English and Simplified Chinese**.
+WanderDial (pronounced “Wander Dial”) is a free internet radio player with over 55,000 stations worldwide. Listen on **iPhone, iPad or desktop** with the web app (PWA), download the **Android, Windows or Linux** app, or install the **Chrome or Edge** extension. Catch local traffic reports on your commute, tune in to FIP from France while you work, or fall asleep to Jazz24. There are no in-app ads or accounts. The interface is available in **English and Simplified Chinese**.
 
 All clients share a station catalog. WanderDial groups multiple streams for the same station into one entry and **automatically tries another stream if a connection fails**. You can browse and search offline. Live audio requires an internet connection.
 
 <p align="center">
   <img src="docs/home-en.png" width="14%" alt="Discover stations on Android">
-  <img src="docs/windows-en.png" width="44%" alt="Windows player tuned to Jazz24">
+  <img src="docs/windows-en.png" width="44%" alt="Shared Windows and Linux player tuned to Jazz24">
   <img src="docs/extension-en.png" width="22%" alt="Browser extension playing Jazz24">
   <img src="docs/pwa-en.png" width="14.5%" alt="Mobile web app (PWA) playing Jazz24 above the station list">
-  <br><sub>Android · Windows · Chrome / Edge · Web app (PWA)</sub>
+  <br><sub>Android · Windows / Linux · Chrome / Edge · Web app (PWA)</sub>
 </p>
 
 ## [Listen in your browser · Web app (PWA)](https://thehandsomecatwantsacutefish.github.io/WanderDial/play/)
@@ -38,27 +38,43 @@ On iPad, use the Share menu in Safari. On desktop, look for the install option i
 - **Lock Screen and background playback.** On supported devices, pause and resume from the Lock Screen or Control Center. System restrictions can affect background playback and sleep timers.
 - **Local data.** Favorites and settings stay on your device. Clearing site data can remove them.
 
-## What’s new in 0.1.12
+## What’s new in 0.1.13
 
-- **Android header** — The Chinese name no longer gets cut off on smaller screens. The Chinese interface shows 世界之声 above a smaller, left-aligned WanderDial. The English interface keeps WanderDial on one line.
-- **Small screens and larger text** — The name adapts to the available width. Search, sleep timer and add station stay in place.
-- **Windows and browser extension** — Only the version number changed. You can keep using 0.1.11.
+- **WanderDial for Linux** is available as an x86-64 AppImage and a DEB. It shares the Windows interface, keyboard shortcuts, favorites, sleep timer, automatic failover and catalog updates.
+- **Other platforms** keep the original Android, Windows and Chrome / Edge packages from 0.1.12. No reinstall is needed.
 
 ## Download and install
 
 Upgrading from an earlier release? On Android, install over your existing app. On Windows, quit the old player, extract the new ZIP to a fresh folder and run `WanderDial.exe`. For Chrome or Edge, extract into the original folder and reload the extension to keep your favorites and settings.
 
-**[Download the latest stable version from the WanderDial website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/#downloads)**. Download links and checksums update automatically after each release. The direct GitHub links below are for version 0.1.12.
+**[Download the latest stable version from the WanderDial website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/#downloads)**. Download links and checksums update automatically after each release. The direct GitHub links below point to release 0.1.13.
 
-| Platform | Version 0.1.12 | Installation |
+| Platform | Release 0.1.13 | Installation |
 | --- | --- | --- |
-| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-0.1.12.apk) | Open the APK on your phone and follow the installation prompts. |
-| Windows 10 / 11 x64 | [Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-Windows-x64-0.1.12.zip) | Extract the entire archive and run `WanderDial.exe`. Keep the DLLs and the `ui` folder alongside it. |
-| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/WanderDial-Chrome-Edge-0.1.12.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
+| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.12.apk) | Open the APK on your phone and follow the installation prompts. |
+| Windows 10 / 11 x64 | [Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Windows-x64-0.1.12.zip) | Extract the entire archive and run `WanderDial.exe`. Keep the DLLs and the `ui` folder alongside it. |
+| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-x86_64.AppImage) | Make the portable file executable, then launch it. |
+| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-0.1.13-amd64.deb) | Install with APT and open WanderDial from the applications menu. |
+| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/WanderDial-Chrome-Edge-0.1.12.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
 
-[Release notes and source](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.12) · [SHA-256 checksums](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.12/SHA256SUMS.txt) · [Desktop guide in Chinese](docs/desktop.md)
+[Release notes and source](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.13) · [SHA-256 checksums](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.13/SHA256SUMS.txt) · [Desktop guide in Chinese](docs/desktop.md)
 
 The Windows app requires .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The executable is unsigned, so Windows may display an unknown publisher warning.
+
+**Install on Linux**
+
+Choose one option in your download directory. Use the **DEB** on Ubuntu 24.04 or other systems that restrict user namespaces. The AppImage requires user namespaces. If only FUSE is missing, append `--appimage-extract-and-run` to the launch command.
+
+```sh
+# Ubuntu / Debian
+sudo apt install ./WanderDial-0.1.13-amd64.deb
+```
+
+```sh
+# AppImage
+chmod +x WanderDial-0.1.13-x86_64.AppImage
+./WanderDial-0.1.13-x86_64.AppImage
+```
 
 **Install the browser extension**
 
@@ -71,7 +87,7 @@ The Windows app requires .NET Framework 4.8 and the [WebView2 Runtime](https://d
 WanderDial follows your system language by default. The extension follows the browser’s display language. WanderDial uses Simplified Chinese for Chinese locales and English for all other locales.
 
 - **Android** — Tap **＋** → **Language · 界面语言**. You can also tap the app name in the upper left and select **Language**.
-- **Windows, browser extension and web player** — Open **Settings** (设置与更新) and use the language selector at the top.
+- **Windows, Linux, browser extension and web player** — Open **Settings** (设置与更新) and use the language selector at the top.
 
 Choose **System default**, **简体中文**, or **English**. Each client remembers its choice. Region names, genres, and controls change with the interface. Station names, custom names, favorites, and history stay intact. Upgrade the application itself to get this feature. For an unpacked extension, extract the new files over the original folder and reload it from the extensions page.
 
@@ -80,7 +96,7 @@ Choose **System default**, **简体中文**, or **English**. Each client remembe
 - **Find a station.** Open **Worldwide** to choose a country or region. Select **China** for a second regional filter. You can search for **Hong Kong, China**, **Macao, China**, or **Taiwan, China** by the full name shown in the region list. Search by station, place, or genre. Try `英国 BBC` to find BBC stations in the UK. On desktop, press `Ctrl+K` to search.
 - **Switch streams.** Select the two arrows (⇄) next to the heart to choose another stream for the same station. If audio fails to start or stalls for 5 seconds, WanderDial tries the next stream. A station with only one stream gets one retry. If all streams fail, select **Try again** or **Choose a stream**. Single-stream stations offer **Try again**. You can still press and hold a station on Android or use **···** to see details.
 - **Save a station or set a timer.** Tap the heart to add a favorite. Open **Favorites** or **Recent** to find it again. The moon sets a sleep timer for 15 to 120 minutes.
-- **Listen in the background.** Android supports system media controls. Minimize the Windows app to the system tray. You can close the extension popup and keep listening while the browser stays open.
+- **Listen in the background.** Android supports system media controls. Use the tray to restore the window or stop playback on Windows and supported Linux desktops. Without a tray, Linux keeps the window in the taskbar. You can close the extension popup and keep listening while the browser stays open.
 - **Add a station.** Use **＋** to enter an HTTPS stream URL or import a UTF-8 M3U station list. The web player requires HTTPS. Other versions also accept HTTP. Each import can contain up to 1,000 stations in a file of up to 1 MB. For an HLS stream, paste the stream URL directly.
 
 ### Desktop keyboard shortcuts
@@ -96,7 +112,7 @@ Use these in the player window or extension popup. Text fields and menus keep th
 
 ## Where the stations come from
 
-WanderDial builds its directory from the public [Radio Browser](https://www.radio-browser.info/) catalog. These figures describe the **snapshot bundled with version 0.1.12**, dated December 16, 2026. Counts change as the catalog updates.
+WanderDial builds its directory from the public [Radio Browser](https://www.radio-browser.info/) catalog. These figures describe the **snapshot bundled with 0.1.12 and 0.1.13**, dated December 16, 2026. Counts change as the catalog updates.
 
 | Coverage and test reports | Stations | Streams | Stations with backups |
 | --- | ---: | ---: | ---: |
@@ -110,11 +126,11 @@ WanderDial builds its directory from the public [Radio Browser](https://www.radi
 
 Starting with version 0.1.3, WanderDial checks for updates at most once every 24 hours when you open it or return to it. If the catalog has changed, the client downloads about 6 MB and verifies the new file before switching. If the update fails, the local catalog stays available. **Catalog updates do not require reinstalling WanderDial.** Cached updates to the web player take effect after you close all open player tabs. Other clients require a new download for app upgrades.
 
-You can check manually, see the last check time, or turn off automatic updates on any platform. On Android, tap **＋** or **WanderDial** at the top, then choose **Station updates**. On Windows, in the extension or in the web player, open **Settings**.
+You can check manually, see the last check time, or turn off automatic updates on any platform. On Android, tap **＋** or **WanderDial** at the top, then choose **Station updates**. On Windows, Linux, in the extension or in the web player, open **Settings**.
 
 **Station updates** (mirror and offline imports require 0.1.8 or later)
 
-- Choose **＋ → Station updates** on Android or **Settings** on Windows and in the extension. Select **Update now** at any time, even with automatic checks off.
+- Choose **＋ → Station updates** on Android or **Settings** on Windows, Linux and in the extension. Select **Update now** at any time, even with automatic checks off.
 - **Automatic** tries GitHub first and switches to jsDelivr if needed. Choose **GitHub direct** or **jsDelivr mirror** to use just one source. The mirror may lag behind GitHub. Availability varies by network.
 - If neither source is reachable, ask someone you trust to [download the latest offline file](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/catalog-v1/WanderDial-stations.airdial) and send you `WanderDial-stations.airdial`. Choose **Import file** or **Import offline file**. The import works offline and keeps custom stations. Use **＋** to import personal M3U playlists separately.
 
@@ -128,10 +144,10 @@ Searches, favorites, listening history, and custom stations stay on the device. 
 
 ## Build and maintain WanderDial
 
-The repository includes the Android app in `app/`, the shared Windows and extension interface and player in `clients/`, and catalog tools in `scripts/`. The bundled `app/src/main/assets/stations.pack` is a gzip-compressed SQLite database. You can build all clients without scanning the stations again.
+The repository includes the Android app in `app/`, the shared Windows, Linux and extension interface and player in `clients/`, and catalog tools in `scripts/`. The bundled `app/src/main/assets/stations.pack` is a gzip-compressed SQLite database. You can build all clients without scanning the stations again.
 
 <details>
-<summary><strong>Build Android, Windows, and the browser extension</strong></summary>
+<summary><strong>Build Android, Windows, Linux and the browser extension</strong></summary>
 
 ### Android
 
@@ -151,6 +167,16 @@ On Linux and macOS, replace `.\gradlew.bat` with `./gradlew`. Robolectric tests 
 With Node.js 24, run `npm ci --prefix clients --ignore-scripts` and `node clients/build-pwa.mjs`. Serve `build/site/play/` from its own HTTPS subdirectory. The build extracts HTTPS streams and bundles the first 100 stations with the player. The full web catalog downloads in the background and goes into IndexedDB after verification. The service worker caches the player and offline import tools, leaving the catalog to the app. Live streams are never cached. Updates still work via the GitHub `airdial-data` branch, jsDelivr or an offline file.
 
 After building the website, run `npx playwright install chromium webkit` and `node test-pwa.mjs` from `clients` to check installation guidance, languages, fallback and offline startup.
+
+### Linux x86-64
+
+Use Node.js 24, npm, curl, unzip, dpkg and squashfs-tools. Run these commands from the repository root to create both packages in `out/linux/`. The app shares `clients/ui/` with Windows. See the [Linux workflow](.github/workflows/linux.yml) for dependencies and playback tests for both formats.
+
+```sh
+npm ci --prefix clients --ignore-scripts
+node --test clients/linux/test.cjs
+bash clients/linux/build.sh
+```
 
 ### Windows and the extension
 
@@ -193,7 +219,7 @@ A full scan consumes considerable bandwidth and results depend on the network an
 <details>
 <summary><strong>Sign and publish a release</strong></summary>
 
-Separate workflows handle the [Android build](.github/workflows/android.yml), [catalog updates](.github/workflows/catalog.yml), and [package publishing](.github/workflows/publish.yml). Keep signing keys local. Sign the release APK in Android Studio or run `./scripts/sign.ps1` on Windows after building it.
+Separate workflows handle the [Android build](.github/workflows/android.yml), [Linux builds and playback tests](.github/workflows/linux.yml), [catalog updates](.github/workflows/catalog.yml), and [package publishing](.github/workflows/publish.yml). Keep signing keys local. Sign the release APK in Android Studio or run `./scripts/sign.ps1` on Windows after building it.
 
 Use `./scripts/sign.ps1 -Initialize` only when creating signing credentials for a new app. Reuse the original credentials for upgrades and increment the version in `app/build.gradle`. Credentials default to `.android/airdial-signing` under the current user's home directory. Back up keys and passwords securely in encrypted storage. Never commit them or attach them to releases.
 
@@ -203,6 +229,6 @@ On a physical phone, test lock-screen playback, Bluetooth disconnection, incomin
 
 ## Credits and rights
 
-Thanks to the [Radio Browser community](https://www.radio-browser.info/) for the public directory. WanderDial uses [AndroidX Media3](https://developer.android.com/media/media3/session/background-playback) on Android and components including WebView2, hls.js, and sql.js on desktop. See [third-party notices](docs/NOTICE.md). The project has not yet specified a license for its original code.
+Thanks to the [Radio Browser community](https://www.radio-browser.info/) for the public directory. WanderDial uses [AndroidX Media3](https://developer.android.com/media/media3/session/background-playback) on Android and components including WebView2, Electron, hls.js and sql.js on desktop. See [third-party notices](docs/NOTICE.md). The project has not yet specified a license for its original code.
 
 The directory's terms do not cover broadcasts, station names, or trademarks. WanderDial respects subscriptions, sign-in requirements, and regional restrictions. Follow local rules and station terms, and check permissions before redistribution. Rights holders can request corrections or removal through [Issues](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues).
