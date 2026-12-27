@@ -130,7 +130,7 @@ final class Catalog implements AutoCloseable {
                 }
             }
             try (Cursor rows = db.rawQuery(
-                    "SELECT name,code,area,genre,sources FROM stations WHERE code=? AND name=?",
+                    "SELECT name,code,area,genre,sources,keywords FROM stations WHERE code=? AND name=?",
                     new String[]{code, name})) {
                 if (rows.moveToFirst()) result.put(item.catalogKey(), Station.from(rows));
             }
@@ -154,6 +154,12 @@ final class Catalog implements AutoCloseable {
         return result.isEmpty() ? null : result.get(0);
     }
 
+    Station shuffle(String region, String area, String genre, String query, Station current)
+            throws JSONException {
+        List<Station> result = select(region, area, genre, query, -1, 1, current, 0);
+        return result.isEmpty() ? null : result.get(0);
+    }
+
     private List<Station> select(String region, String area, String genre, String query, int offset, int limit,
             Station anchor, int direction) throws JSONException {
         ArrayList<String> args = new ArrayList<>();
@@ -171,7 +177,8 @@ final class Catalog implements AutoCloseable {
             args.add(genre);
         }
         if (!query.isEmpty()) {
-            for (String term : Language.RegionLabel.normalize(query).split("\\s+")) {
+            for (StationSearch.Term word : StationSearch.terms(query)) {
+                String term = word.text;
                 Language.RegionLabel fixed = Language.RegionLabel.search(term);
                 if (fixed != null) {
                     sql.append(" AND (code=? OR (code='CN' AND area IN (?,?)))");
@@ -194,10 +201,15 @@ final class Catalog implements AutoCloseable {
                     args.add(matchingCode);
                 } else {
                     String key = Language.searchTerm(term);
-                    sql.append(" AND (instr(keywords,?)>0 OR genre=? OR area=?)");
+                    sql.append(" AND (instr(keywords,?)>0 OR genre=? OR area=?");
                     args.add(term);
                     args.add(key);
                     args.add(key);
+                    if (word.joined != null) {
+                        sql.append(" OR instr(replace(replace(replace(lower(name),' ',''),'-',''),'.',''),?)>0");
+                        args.add(word.joined);
+                    }
+                    sql.append(")");
                 }
             }
         }
@@ -216,7 +228,14 @@ final class Catalog implements AutoCloseable {
             }
             // The selection may be outside the filter, or at the end of the queue.
             sql.append(order);
-        } else if (offset < 0) sql.append(" ORDER BY random() LIMIT 1");
+        } else if (offset < 0) {
+            // Keep the current station eligible only when it is the sole result.
+            if (anchor != null && !anchor.code.isEmpty()) {
+                sql.append(" ORDER BY (code=? AND name=?), random() LIMIT 1");
+                args.add(anchor.code);
+                args.add(anchor.name);
+            } else sql.append(" ORDER BY random() LIMIT 1");
+        }
         else
             sql.append(" ORDER BY rowid LIMIT ").append(limit + 1).append(" OFFSET ").append(offset);
         return readStations(sql.toString(), args);
@@ -224,7 +243,7 @@ final class Catalog implements AutoCloseable {
 
     private List<Station> readStations(String sql, List<String> args) throws JSONException {
         ArrayList<Station> results = new ArrayList<>();
-        try (Cursor rows = db.rawQuery("SELECT name,code,area,genre,sources" + sql,
+        try (Cursor rows = db.rawQuery("SELECT name,code,area,genre,sources,keywords" + sql,
                 args.toArray(new String[0]))) {
             while (rows.moveToNext()) results.add(Station.from(rows));
         }

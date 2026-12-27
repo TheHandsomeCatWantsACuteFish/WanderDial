@@ -113,6 +113,17 @@ class SiteTest(unittest.TestCase):
                 for url, _, _ in files:
                     self.assertIn(f'href="{url}"', page)
 
+    def test_015_downloads_and_backup_announcement(self):
+        self.make_release("0.1.15", "0.1.15")
+        with patch.object(build, "OUT", self.folder / "site"):
+            for lang, path, feature in (("zh", "index.html", "备份"), ("en", "en/index.html", "favorites")):
+                build.render(lang, *build.downloads(self.release, self.folder))
+                page = (build.OUT / path).read_text(encoding="utf-8")
+                self.assertIn(feature, page)
+                self.assertNotIn("0.1.14", page)
+                for asset in self.release["assets"]:
+                    self.assertIn(f'href="{self.prefix}{asset["name"]}"', page)
+
     def test_skip_previews_and_station_catalog(self):
         for changes in [dict(draft=True), dict(prerelease=True), dict(tag_name="catalog-v1")]:
             with self.subTest(changes=changes), self.assertRaises(ValueError):

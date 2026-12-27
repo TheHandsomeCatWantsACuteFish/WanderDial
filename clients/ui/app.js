@@ -55,9 +55,6 @@ let favoriteIds = favoriteKeys()
 const playing = () => ['loading','live'].includes(state.status)
 const same = (a,b) => a && b && currentId(a) === currentId(b)
 const favorite = s => favoriteIds.has(currentId(s))
-function streamIndex(station,url) {
-  return url ? Math.max(0,station.sources.findIndex(route => route[0] === url)) : 0
-}
 function preferredStream(station) {
   if (station.sources.length === 1) return 0
   const recent = read('recent',[]).find(item => same(item,station))
@@ -83,10 +80,17 @@ function store(key, value) {
     return false
   }
 }
+let timerTick
 function updateTimer() {
-  $('sleep').lastElementChild.textContent = state.until > Date.now() ? tr('{n}分', Math.ceil((state.until-Date.now())/60000)) : ''
+  clearTimeout(timerTick)
+  const left = (state.until || 0) - Date.now()
+  const minutes = Math.ceil(left / 60000)
+  const button = $('sleep')
+  button.lastElementChild.textContent = minutes > 0 ? tr('{n}分',minutes) : ''
+  button.title = minutes > 0 ? tr('睡眠定时 · 剩余 {n} 分钟',minutes) : tr('睡眠定时')
+  button.setAttribute('aria-label',button.title)
+  if (left > 0) timerTick = setTimeout(updateTimer,(left-1)%60000+1)
 }
-setInterval(updateTimer,10000)
 let shownFailure
 function updateFailure() {
   const dialog = $('failure')
@@ -96,7 +100,7 @@ function updateFailure() {
   }
   const count = state.station.sources.length
   $('failedStation').textContent = state.station.name
-  $('failureReason').textContent = webPlayer ? tr(navigator.onLine
+  $('failureReason').textContent = state.networkFailure ? tr('网络连接中断，请联网后重新播放。') : webPlayer ? tr(navigator.onLine
     ? '连接失败。电台可能暂时离线，或不支持浏览器播放。' : '请联网后再收听直播。') : count > 1
     ? tr('已尝试全部 {n} 条线路，仍无法连接。\n请检查网络或稍后重试。',count)
     : tr('重试后仍无法连接这个电台。\n请检查网络或稍后重试。')
@@ -127,14 +131,13 @@ function reflect(s) {
   state = s
   const current = s.station
   if (s.status === 'live' && (old.status !== 'live' || !same(old.station,current) || old.line !== s.line)) {
-    const latest = compact(currentEntry(current))
-    latest.lastLine = streamIndex(latest,current.sources[s.line][0])
-    store('recent',[latest,...read('recent',[]).filter(i => !same(i,latest))].slice(0,100))
-    if (view === 'recent') appendRecent(latest)
+    if (s.historyError) notice(tr('无法保存到本机，请检查可用空间。'))
+    if (view === 'recent') reconcileRecent()
   }
   $('title').textContent = $('title').title = current.name
   $('subtitle').textContent = label(current) + '  ·  ' + tr(current.sources[s.line][1])
-  const connecting = s.switching ? tr(current.sources.length > 1 ? '正在换源' : '正在重连') : tr('正在连接')
+  const connecting = s.networkUntil ? tr('等待网络恢复') :
+    s.switching ? tr(current.sources.length > 1 ? '正在换源' : '正在重连') : tr('正在连接')
   $('status').textContent = {idle:tr('准备收听'), loading:connecting, live:tr('正在直播'),paused:tr('已暂停'),blocked:tr('点击播放以继续'),failed:tr('连接失败，点击播放重试')}[s.status]
   $('deck').classList.toggle('live',s.status === 'live')
   const line = $('line')
@@ -155,7 +158,12 @@ function reflect(s) {
   updateTimer()
   updateFailure()
 }
-let requestId = 0
+let requestId = 0, checkingAudio = false
+function audioMissing() {
+  const interrupted = state.status === 'live'
+  reflect({...state,status:'idle',until:0,networkUntil:0,switching:false})
+  if (interrupted) notice(tr('后台播放已中断，点播放即可继续。'))
+}
 async function dispatch(type, extra={}) {
   const id = type === 'volume' ? null : ++requestId
   try {
@@ -163,28 +171,52 @@ async function dispatch(type, extra={}) {
     const result = desktop || webPlayer ? window.radioCommand(command) : await chrome.runtime.sendMessage({to:'radio',command})
     if (result?.error) throw Error(result.error)
     if (id !== requestId) return
-    if (type === 'state' && !result?.station) {
-      if (state.status !== 'failed') reflect({...state, status:'idle',until:0})
+    if ((type === 'state' || type === 'stop') && !result?.station) {
+      if (state.status !== 'failed') audioMissing()
     } else reflect(result)
     if (type === 'state' && result?.station) syncStation()
   } catch (e) { console.warn(e); notice(tr('播放器连接失败，请重新打开世界之声')) }
 }
 if (desktop || webPlayer) window.addEventListener('tuned',e => reflect(e.detail))
-else chrome.runtime.onMessage.addListener(msg => { if (msg.to === 'ui') reflect(msg.state) })
+else {
+  chrome.runtime.onMessage.addListener(msg => { if (msg.to === 'ui') reflect(msg.state) })
+  // A reclaimed document cannot send a final stop event. Check only visible
+  // extension windows, without waking the worker or restarting a stopped stream.
+  setInterval(async () => {
+    if (document.hidden || checkingAudio || pendingSelection || state.status !== 'live' || !state.playedUrl) return
+    checkingAudio = true
+    const observed = state
+    try {
+      const contexts = await chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT']})
+      if (!contexts.length && state === observed && !pendingSelection) audioMissing()
+    } catch { /* An extension update can invalidate this window. */ }
+    finally { checkingAudio = false }
+  },5000)
+}
 reflect(state)
 dispatch('state')
 let pendingSelection
+function mediaQueueForView() {
+  // The extension's audio document outlives the popup. Send filters for large
+  // catalogs and only the ordered station IDs for personal lists.
+  if (webPlayer || desktop) return undefined
+  if (view !== 'discover') return {view,keys:results.map(stationId)}
+  return {view,region:$('region').value,area:$('region').value === 'CN' ? $('area').value : '',
+    genre,query:$('search').value,revision:catalog?.manifest.revision}
+}
 async function play(item, line) {
   if (!item) return
+  // Only a deliberate line choice should restart a pending connection to this station.
+  if (line === undefined && (pendingSelection ? same(item,pendingSelection) :
+      playing() && same(item,state.station))) return
   if (webPlayer && !navigator.onLine) return notice(tr('请联网后再收听直播。'))
-  if (line === undefined && state.status === 'live' && !pendingSelection && same(item,state.station)) return
   if (state.status === 'failed') shownFailure = state.failureId
   const station = compact(item)
   line ??= preferredStream(station)
-  store('last',station)
+  const queue = mediaQueueForView()
   pendingSelection = station
   try {
-    await dispatch('play',{station,line,volume,revision:catalog?.manifest.partial ? 0 : catalog?.manifest.revision})
+    await dispatch('play',{station,line,volume,queue,revision:catalog?.manifest.partial ? 0 : catalog?.manifest.revision})
   } finally {
     if (pendingSelection === station) pendingSelection = null
   }
@@ -194,10 +226,12 @@ $('play').onclick = () => {
     pendingSelection = null
     return dispatch('stop')
   }
-  if (webPlayer && state.status === 'paused') return dispatch('resume')
+  if (state.status === 'paused') return dispatch('resume',{station:state.station,line:state.line,
+    volume,until:state.until,revision:state.revision,queue:mediaQueueForView()})
   return play(state.station,state.status === 'failed' ? 0 : state.line)
 }
 function step(by) {
+  flushSearch()
   if (!results.length) return notice(tr('列表中暂无电台'))
   const current = pendingSelection || state.station
   const key = current && currentId(current)
@@ -209,7 +243,9 @@ function step(by) {
 }
 $('prev').onclick = () => step(-1)
 $('next').onclick = () => step(1)
+if (desktop || webPlayer) window.addEventListener('radio-step',e => step(e.detail))
 $('shuffle').onclick = () => {
+  flushSearch()
   if (!results.length) return notice(tr('列表中暂无电台'))
   let i = Math.floor(Math.random()*results.length)
   if (results.length > 1 && same(results[i],pendingSelection || state.station)) {
@@ -297,31 +333,59 @@ function draw(count = 45) {
 }
 list.onscroll = () => { if (list.scrollHeight-list.scrollTop-list.clientHeight < 480) draw() }
 // Keep the visible order until the user reopens History. Playback still updates recency on disk.
-function appendRecent(item) {
-  if (item && !recentQueue.some(s => same(s,item))) {
-    if (recentQueue.length >= 100) recentQueue.pop()
-    recentQueue.push(item)
-    filterInPlace()
+function reconcileRecent() {
+  const saved = new Map(read('recent',[]).map(item => [currentId(item),item]))
+  const queue = []
+  for (const row of recentQueue) {
+    const id = currentId(row)
+    if (saved.has(id)) queue.push(saved.get(id))
+    saved.delete(id)
   }
+  recentQueue = [...queue,...saved.values()]
+  filterInPlace()
+}
+let debounce
+function flushSearch() {
+  if (debounce !== undefined) filter()
 }
 function filter() {
+  clearTimeout(debounce)
+  debounce = undefined
   const region = $('region').value
   $('area').hidden = region !== 'CN'
   const area = region === 'CN' ? $('area').value : ''
   $('region').classList.toggle('full-region',fixedRegions.has(region))
   $('area').classList.toggle('full-region',fixedAreas.has(area))
-  const terms = $('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const terms = searchTerms($('search').value)
   const base = view === 'discover' ? catalog?.stations || [] : view === 'recent' ? recentQueue : read(view,[])
   results = !region && !area && genre === '全部' && !terms.length ? base :
     base.filter(s => (!region || region === s.code) && (!area || area === s.area) &&
-      (genre === '全部' || genre === s.genre) && terms.every(t => (s.keywords || searchLabels(s)).includes(t)))
+      (genre === '全部' || genre === s.genre) &&
+      matchesSearch(view === 'discover' ? s : currentEntry(s),terms))
   $('count').textContent = tr('{n} 个电台',results.length)
   list.replaceChildren()
   rendered = 0
   list.scrollTop = 0
   draw()
-  if (!results.length) list.append(node('div','empty',terms.length || region || genre !== '全部' ? tr('没有找到电台，换个关键词或筛选条件试试') :
-    {discover:tr('正在加载目录…'),favorites:tr('点电台旁的爱心，即可添加收藏'),recent:tr('收听过的电台会显示在这里'),custom:tr('点击「＋」添加自己的电台')}[view]))
+  if (!results.length) {
+    const filtered = region || genre !== '全部'
+    const empty = node('div','empty',terms.length || filtered ? tr('没有找到电台，换个关键词或筛选条件试试') :
+      {discover:tr('正在加载目录…'),favorites:tr('点电台旁的爱心，即可添加收藏'),recent:tr('收听过的电台会显示在这里'),custom:tr('点击「＋」添加自己的电台')}[view])
+    if (terms.length || filtered) {
+      const reset = node('button','reset-results',tr(filtered ? '清除筛选' : '清空搜索'))
+      reset.onclick = () => {
+        if (filtered) {
+          $('region').value = $('area').value = ''
+          chooseGenre($('genres').firstElementChild)
+        } else {
+          $('search').value = ''
+          filter()
+        }
+      }
+      empty.append(reset)
+    }
+    list.append(empty)
+  }
   if (catalog?.manifest.partial) showCatalogProgress()
 }
 function chooseGenre(button) {
@@ -343,23 +407,38 @@ function updateGenreScroll() {
 $('genres').onscroll = updateGenreScroll
 new ResizeObserver(updateGenreScroll).observe($('genres'))
 $('genres').onwheel = e => { $('genres').scrollLeft += e.deltaY }
-function selectView(next) {
+// Preserve each tab in this window only. Never persist search queries to storage.
+const viewStates = new Map()
+function selectView(next,reset = false) {
+  if (view !== next) {
+    viewStates.set(view,{search:$('search').value,region:$('region').value,area:$('area').value,
+      genre,position:debounce === undefined ? listPosition() : null})
+  } else reset = true
+  const saved = reset ? null : viewStates.get(next)
   view = next
   if (view === 'recent') recentQueue = read('recent',[])
   all('[data-view]').forEach(b => {
     b.classList.toggle('selected',b.dataset.view===view)
     if (b.dataset.view === view) $('heading').textContent = b.textContent
   })
-  $('search').value = $('region').value = $('area').value = ''
-  chooseGenre($('genres').firstElementChild)
+  $('search').value = saved?.search || ''
+  $('region').value = saved?.region || ''
+  if (!$('region').value) $('region').value = ''
+  $('area').value = $('region').value === 'CN' ? saved?.area || '' : ''
+  if (!$('area').value) $('area').value = ''
+  chooseGenre([...$('genres').children].find(b => b.dataset.genre === saved?.genre) || $('genres').firstElementChild)
+  restoreListPosition(saved?.position)
 }
 all('[data-view]').forEach(b => b.onclick = () => selectView(b.dataset.view))
-$('region').onchange = $('area').onchange = filter
-let debounce
+$('region').onchange = () => { $('area').value = ''; filter() }
+$('area').onchange = filter
 $('search').oninput = () => { clearTimeout(debounce); debounce = setTimeout(filter,120) }
+$('search').addEventListener('keydown',e => {
+  if (e.key === 'Enter' && !e.isComposing) flushSearch()
+})
 document.addEventListener('keydown',e => {
   if (e.defaultPrevented || e.isComposing || $('panel').open || $('failure').open) return
-  if (e.ctrlKey && e.key === 'k') {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
     $('search').focus()
     $('search').select()
@@ -405,10 +484,11 @@ function lines(s, manage = false) {
   const options = s.sources.map(([url,format,kbps],i) => [
     (i+1)+' · '+tr(format)+(kbps ? ' '+kbps+' kbps':'')+' · '+new URL(url).hostname,
     () => play(s,i)])
-  if (manage && view === 'custom' && !s.code) options.push([tr('从自建电台中移除'), () => {
-    store('custom',read('custom',[]).filter(item => !same(item,s)))
-    filterInPlace()
-  }])
+  if (manage && !s.code && read('custom',[]).some(row => same(row,s))) {
+    options.push([tr('编辑自建电台'),() => customForm(s)])
+    options.push([tr('从自建电台中移除'),() => confirmChange(s.name,
+      tr('同时从收藏和最近收听中移除该电台。'),tr('确认移除'),() => editCustom(s,null))])
+  }
   choices(tr('选择播放源'),options)
   $('options').station = s
   $('options').prepend(node('p','stream-hint',tr(s.sources.length > 1
@@ -419,10 +499,124 @@ function lines(s, manage = false) {
 $('line').onclick = () => lines(state.replacement || state.station)
 $('sleep').onclick = () => {
   if (!playing() && state.status !== 'paused') return notice(tr('请先播放电台'))
-  choices(tr('睡眠定时'),[15,30,45,60,90,120,0].map(minutes => [minutes ? tr('{n} 分钟后停止',minutes) : tr('取消定时'),
-    () => dispatch('sleep',{minutes})]))
+  updateTimer()
+  const remaining = Math.ceil(((state.until || 0)-Date.now())/60000)
+  const options = [15,30,45,60,90,120].map(minutes => [tr('{n} 分钟后停止',minutes),
+    () => dispatch('sleep',{minutes})])
+  if (remaining > 0) {
+    if (remaining <= 225) options.push([tr('再听 15 分钟'),() => dispatch('sleep',{minutes:15,extend:true})])
+    options.push([tr('取消定时'),() => dispatch('sleep',{minutes:0})])
+  }
+  choices($('sleep').title,options)
+  const grid = node('div','timer-grid')
+  grid.append(...$('options').children)
+  const form = node('form','timer-form')
+  const input = node('input','')
+  input.inputMode = 'numeric'
+  input.autocomplete = 'off'
+  input.placeholder = tr('自定义 1–240 分钟')
+  input.setAttribute('aria-label',input.placeholder)
+  const submit = node('button','primary',tr('设定'))
+  form.append(input,submit)
+  form.onsubmit = event => {
+    event.preventDefault()
+    const value = input.value.trim()
+    if (!/^\d{1,3}$/.test(value) || +value < 1 || +value > 240) {
+      input.focus()
+      return notice(tr('请输入 1 到 240 之间的整数'))
+    }
+    $('panel').close()
+    dispatch('sleep',{minutes:+value})
+  }
+  $('options').append(grid,form)
 }
-$('add').onclick = () => panel(tr('添加电台'),'customForm')
+function confirmChange(title,message,action,accept) {
+  choices(title,[[tr('取消'),() => {}],[action,accept]])
+  $('options').prepend(node('p','stream-hint',message))
+  $('options').lastElementChild.classList.add('destructive')
+}
+function saveChanges(updates) {
+  if (saveLibrary(updates)) return true
+  notice(tr('无法保存到本机，请检查可用空间。'))
+  return false
+}
+function backupDialog(title,rows,info,action,confirm) {
+  const options = action ? [[tr(action),confirm],[tr('取消'),()=>{}]] : [[tr('完成'),()=>{}]]
+  choices(tr(title),options)
+  const counts = node('dl','backup-counts')
+  for (const [label,count] of rows)
+    counts.append(node('dt','',tr(label)),node('dd','',count.toLocaleString(locale)))
+  $('options').prepend(counts,node('p','stream-hint',tr(info)))
+  if (action) $('options').querySelector('button').classList.add('primary')
+}
+$('exportLibrary').onclick = () => {
+  try {
+    const {blob,stations,stars} = makeBackup(read('custom',[]),read('favorites',[]))
+    if (!stations && !stars) return notice(tr('没有可备份的电台。'))
+    backupDialog('导出备份',[['收藏数量',stars],['自建电台数量',stations]],
+      '备份不含收听记录。自建台地址以明文保存，可能含私人访问参数，请妥善保管。','导出备份',() => {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = 'WanderDial-backup.json'
+        document.body.append(link)
+        link.click()
+        link.remove()
+        setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+      })
+  } catch { notice(tr('备份过大或包含无效数据，无法导出。')) }
+}
+function previewRestore(backup) {
+  if (!catalog || catalog.manifest.partial) return notice(tr('请等待完整目录加载后再恢复。'))
+  const plan = () => planRestore(backup,catalog.lookup,read('custom',[]),read('favorites',[]))
+  const result = plan()
+  const counts = data => [['新增收藏',data.stars],['新增自建电台',data.stations],
+    ['跳过重复项',data.duplicate],['无法匹配或不支持',data.missing]]
+  backupDialog('恢复备份',counts(result),'已有电台和收藏会保留。仅恢复可信来源的备份。',
+    (result.stars || result.stations) && '确认合并',() => {
+      // The popup and expanded player may both be editing the same lists.
+      const now = plan()
+      if (JSON.stringify(counts(now)) !== JSON.stringify(counts(result))) {
+        previewRestore(backup)
+        return notice(tr('列表已变更，请重新核对。'))
+      }
+      if (!saveChanges({favorites:now.favorites,custom:now.custom})) return
+      favoriteIds = favoriteKeys()
+      refreshFavorites()
+      if (view === 'custom') filterInPlace()
+      notice(tr('已合并到本机。'))
+    })
+}
+$('importLibrary').onclick = () => {
+  if (!catalog || catalog.manifest.partial) return notice(tr('请等待完整目录加载后再恢复。'))
+  $('libraryFile').click()
+}
+$('libraryFile').onchange = async e => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    backupCheck(file.size <= backupLimit)
+    const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+    if ($('panel').open && !$('preferences').hidden) previewRestore(parseBackup(text,webPlayer))
+  } catch { notice(tr('请选择有效的世界之声备份文件（最大 4 MB）。')) }
+}
+$('clearRecent').onclick = () => confirmChange(tr('清空最近收听'),
+  tr('清空本机的收听记录和上次播放的线路？收藏和自建电台会保留。'),tr('确认清空'),() => {
+    if (!saveChanges({recent:[],last:null})) return
+    recentQueue = []
+    if (view === 'recent') filterInPlace()
+    notice(tr('已清空最近收听'))
+  })
+let editingCustom = null
+function customForm(item = null) {
+  editingCustom = item
+  $('customName').value = item?.name || ''
+  $('url').value = item?.sources[0][0] || ''
+  $('customForm').querySelector('.primary').textContent = tr(item ? '保存更改' : '添加电台')
+  $('customForm').querySelector('p').hidden = $('choose').hidden = !!item
+  panel(tr(item ? '编辑自建电台' : '添加电台'),'customForm')
+}
+$('add').onclick = () => customForm()
 function custom(name, url) {
   const u = new URL(url)
   if (webPlayer && u.protocol !== 'https:') throw Error(tr('网页版仅支持 HTTPS 链接'))
@@ -430,20 +624,96 @@ function custom(name, url) {
     throw Error(tr('仅支持 HTTP 和 HTTPS 直播地址'))
   return {name:name.trim().slice(0,100),code:'',area:'',genre:'',sources:[[u.href,/\.m3u8$/i.test(u.pathname) ? 'HLS':'音频',0]]}
 }
+function updateSelection(id,station,notifyPlayer) {
+  const fallback = catalog?.stations[0] ? compact(catalog.stations[0]) : read('last',null)
+  if (state.station && !state.station.code && stationId(state.station) === id) {
+    const url = state.station.sources[state.line][0]
+    const line = station?.sources.findIndex(route => route[0] === url) ?? -1
+    if (line >= 0) reflect({...state,station,line})
+    else {
+      pendingSelection = null
+      if (station || fallback) reflect({station:station || fallback,status:'idle',line:0,until:0})
+      else state = {station:null,status:'idle',line:0,until:0}
+      if (station) notice(tr('播放地址已更新，点播放即可收听。'))
+    }
+  }
+  if (notifyPlayer) dispatch('editCustom',{id,station,fallback})
+}
+function saveCustom(rows,changes) {
+  const update = row => {
+    if (!row || row.code || !changes.has(stationId(row))) return row
+    const next = changes.get(stationId(row))
+    if (!next || !Number.isInteger(row.lastLine)) return next
+    return {...next,lastLine:streamIndex(next,row.sources[row.lastLine]?.[0])}
+  }
+  const updates = {}
+  for (const key of ['favorites','recent']) {
+    const before = read(key,[])
+    const after = before.map(update)
+    if (after.some((row,i) => row !== before[i])) updates[key] = after.filter(Boolean)
+  }
+  const last = read('last',null), nextLast = update(last)
+  if (nextLast !== last) updates.last = nextLast
+  if (!saveChanges({...updates,custom:rows})) return false
+  $('panel').close()
+  favoriteIds = favoriteKeys()
+  if (view === 'recent') {
+    recentQueue = recentQueue.map(update).filter(Boolean)
+    reconcileRecent()
+  } else if (view === 'custom' || view === 'favorites') filterInPlace()
+  const target = pendingSelection || state.station
+  if (target && !target.code && changes.has(stationId(target))) {
+    const id = stationId(target)
+    updateSelection(id,changes.get(id),true)
+  }
+  return true
+}
+function editCustom(old,next) {
+  const rows = read('custom',[])
+  const index = rows.findIndex(row => !row.code && same(row,old))
+  if (index < 0 || rows[index].name !== old.name ||
+      JSON.stringify(rows[index].sources) !== JSON.stringify(old.sources))
+    return notice(tr('电台已在其他窗口变更，请重新打开。'))
+  if (next) {
+    if (rows.some((row,i) => i !== index && same(row,next)))
+      return notice(tr('该地址已被其他自建电台使用。'))
+    if (same(old,next)) next = {...rows[index],name:next.name}
+    rows[index] = next
+  } else rows.splice(index,1)
+  saveCustom(rows,new Map([[stationId(old),next]]))
+}
 function insert(entries) {
   const merged = new Map(read('custom',[]).map(s => [stationId(s),s]))
-  for (const s of entries) merged.set(stationId(s),s)
-  if (!store('custom',[...merged.values()])) return
-  $('panel').close()
+  const changes = new Map()
+  for (const s of entries) {
+    const id = stationId(s), old = merged.get(id)
+    // M3U rows carry only one URL. Keep any existing alternate streams.
+    const next = old && s.sources.length === 1 ? {...old,name:s.name} : s
+    merged.set(id,next)
+    changes.set(id,next)
+  }
+  if (!saveCustom([...merged.values()],changes)) return
   $('customForm').reset()
-  selectView('custom')
+  selectView('custom',true)
 }
 $('customForm').onsubmit = e => {
   e.preventDefault()
-  try {insert([custom($('customName').value, $('url').value)])}
-  catch {notice(tr(webPlayer ? '请输入有效的 HTTPS 直播地址' : '请检查名称和 HTTP(S) 直播地址'))}
+  let item
+  try {item = custom($('customName').value, $('url').value)}
+  catch {return notice(tr(webPlayer ? '请输入有效的 HTTPS 直播地址' : '请检查名称和 HTTP(S) 直播地址'))}
+  if (editingCustom) editCustom(editingCustom,item)
+  else insert([item])
 }
 $('choose').onclick = () => $('file').click()
+function playlistTitle(line) {
+  // Match Android: quoted attributes and station titles may both contain commas.
+  let quoted = false
+  for (let i=8;i<line.length;i++) {
+    if (line[i] === '"' && line[i-1] !== '\\') quoted = !quoted
+    if (line[i] === ',' && !quoted) return line.slice(i+1).trim()
+  }
+  return ''
+}
 $('file').onchange = async e => {
   const file = e.target.files[0]
   e.target.value = ''
@@ -455,9 +725,9 @@ $('file').onchange = async e => {
   if (/^\s*#EXT-X-/im.test(content)) return notice(tr('HLS 直播请直接填写网址'))
   let name = ''
   const entries = new Map()
-  for(const line of content.split(/\r?\n/).map(l => l.trim())) {
+  for(const line of content.split(/\r\n?|\n/).map(l => l.trim())) {
     if (/^#EXTINF:/i.test(line)) {
-      name = line.includes(',') ? line.slice(line.indexOf(',')+1).trim() : ''
+      name = playlistTitle(line)
     } else if (line && !line.startsWith('#')) {
       try {
         if (/^https?:\/\//i.test(line)) {
@@ -533,21 +803,29 @@ function renderFilters() {
   $('summary').textContent = tr('当前目录共 {n} 个电台',stations.length)
   filterInPlace()
 }
-function filterInPlace() {
+function listPosition() {
   // Anchor the visible station across catalog, language and saved-list changes.
   const top = list.scrollTop
   const previousCount = rendered
-  const rowHeight = top && list.firstElementChild?.getBoundingClientRect().height
-  const index = rowHeight ? Math.floor(top / rowHeight) : 0
-  const anchor = top && results[index] ? currentId(results[index]) : null
-  filter()
-  if (rowHeight && results.length) {
+  const height = top && list.firstElementChild?.getBoundingClientRect().height
+  if (!height) return null
+  const index = Math.floor(top / height)
+  return {index,offset:top-index*height,previousCount,anchor:results[index] ? currentId(results[index]) : null}
+}
+function restoreListPosition(position) {
+  if (position && results.length) {
+    const {index,offset,previousCount,anchor} = position
     const next = anchor ? results.findIndex(s => stationId(s) === anchor) : -1
     // A station may move thousands of places. Never materialize the whole catalog to follow it.
     const shift = next >= 0 && next <= previousCount + 45 ? next - index : 0
     draw(index + shift + 45 - rendered)
-    list.scrollTop = top + shift * rowHeight
+    list.scrollTop = (index+shift)*list.firstElementChild.getBoundingClientRect().height + offset
   }
+}
+function filterInPlace() {
+  const position = debounce === undefined ? listPosition() : null
+  filter()
+  restoreListPosition(position)
 }
 function routeMode() {
   const mode = read('route','auto')
@@ -625,8 +903,23 @@ window.addEventListener('storage', e => {
   if (key === 'auto') $('auto').checked = read('auto',true)
   if (key === 'favorites') { favoriteIds = favoriteKeys(); refreshFavorites() }
   if (key === 'volume') { volume = read('volume',0.7); displayVolume() }
-  if (view === 'recent' && key === 'recent') appendRecent(read('recent',[])[0])
-  if (view === 'custom' && key === 'custom') filterInPlace()
+  if (view === 'recent' && key === 'recent') reconcileRecent()
+  if (key === 'custom') {
+    if (view === 'custom') filterInPlace()
+    if (!state.station || state.station.code) return
+    const id = stationId(state.station)
+    let old
+    try { old = JSON.parse(e.oldValue) } catch { return }
+    if (!Array.isArray(old)) return
+    const index = old.findIndex(item => validStation(item) && stationId(item) === id)
+    if (index < 0) return
+    const rows = read('custom',[])
+    const next = rows.find(row => stationId(row) === id) ||
+      (rows.length === old.length && !old.some(row => validStation(row) &&
+        stationId(row) === stationId(rows[index])) ? rows[index] : null)
+    // Each web/desktop tab has its own player. Extension windows share one.
+    if (JSON.stringify(next) !== JSON.stringify(old[index])) updateSelection(id,next,desktop || webPlayer)
+  }
 })
 function startPreview(bundle) {
   catalog = emptyCatalog(bundle.original,true)

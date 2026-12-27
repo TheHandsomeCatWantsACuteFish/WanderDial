@@ -4,7 +4,9 @@
   if (!desktop && !web && location.pathname !== '/audio.html') return
   const state = {status: 'idle', station: null, line: 0, until: 0, volume: 0.7}
   const STALL_MS = 5000
+  const OFFLINE_MS = 20000
   let audio, hls, watch, stable, sleep, attempts = 0, generation = 0
+  let mediaQueue, queueVersion = 0, pendingSteps = 0, lookingUp = false
   // Safari grants playback to a specific element. Keep it when changing sources.
   const shared = web ? new Audio() : null
   let resume, reconcile, explicitPause = false
@@ -18,21 +20,24 @@
     try { session.type = enabled ? 'playback' : 'auto' } catch { /* Optional in WebKit. */ }
   }
   function send(status) {
+    if (status !== 'failed') state.networkFailure = false
     const buffering = status === 'loading' && (state.status === 'live' || state.buffering)
     if (web) state.buffering = buffering
     state.status = status
     state.switching = status === 'loading' && attempts > 0
     if (desktop || web) window.dispatchEvent(new CustomEvent('tuned', {detail: {...state}}))
-    else chrome.runtime.sendMessage({to: 'ui', state, attempts, stallMs: STALL_MS}).catch(() => {})
+    else chrome.runtime.sendMessage({to: 'ui', state, attempts,queue:status === 'loading' ? mediaQueue : undefined,
+      stallMs: state.networkUntil ? Math.max(0,state.networkUntil-Date.now()) : STALL_MS}).catch(() => {})
     if (navigator.mediaSession) {
       try {
         navigator.mediaSession.playbackState = status === 'live' || state.buffering ? 'playing' :
-          web && (status === 'idle' || status === 'failed') ? 'none' : 'paused'
+          status === 'idle' || status === 'failed' ? 'none' : 'paused'
       } catch { /* System controls are optional. */ }
     }
   }
   function clearStream() {
     generation++
+    state.networkUntil = 0
     resume = reconcile = null
     explicitPause = false
     clearTimeout(watch)
@@ -48,6 +53,8 @@
     old.load()
   }
   function stop(status = 'idle') {
+    cancelSteps()
+    state.networkFailure = !!state.networkUntil && status === 'failed'
     clearStream()
     useReplacement()
     clearTimeout(sleep)
@@ -68,17 +75,83 @@
     state.until = until
     if (until) sleep = setTimeout(() => stop(), Math.max(0, until - Date.now()))
   }
-  // A suspended tab may deliver a media event before its expired sleep timeout.
+  // A suspended page or sleeping computer can deliver media events before its timer.
   function expired() {
-    if (!web || !state.until || Date.now() < state.until) return false
+    if (!state.until || Date.now() < state.until) return false
     stop()
     return true
   }
+  function cancelSteps() {
+    queueVersion++
+    pendingSteps = 0
+    lookingUp = false
+  }
+  function pauseMedia() {
+    if (expired() || !['live','loading'].includes(state.status)) return
+    if (web) return pauseWeb(true)
+    cancelSteps()
+    clearStream()
+    useReplacement()
+    // Pausing a live broadcast releases its connection, but not the sleep deadline.
+    send('paused')
+  }
+  function resumeMedia() {
+    if (expired() || !state.station || !['paused','failed'].includes(state.status)) return
+    if (web) return resumeWeb()
+    if (state.status === 'failed') state.line = 0
+    state.failureId = null
+    attempts = 0
+    tune()
+  }
+  async function mediaStep(by) {
+    if (expired() || !['live','loading'].includes(state.status)) return
+    if (web || desktop) {
+      if (session?.state !== 'interrupted')
+        window.dispatchEvent(new CustomEvent('radio-step',{detail:by}))
+      return
+    }
+    if (!mediaQueue) return
+    pendingSteps += by
+    if (lookingUp) return
+    lookingUp = true
+    const version = queueVersion
+    try {
+      const rows = await backgroundStations(mediaQueue)
+      if (version !== queueVersion || expired() || !pendingSteps || !rows.length) return
+      const id = stationId(state.station)
+      const i = rows.findIndex(row => stationId(row) === id)
+      const start = i < 0 ? (pendingSteps > 0 ? -1 : 0) : i
+      const index = ((start + pendingSteps) % rows.length + rows.length) % rows.length
+      const station = compact(rows[index])
+      if (stationId(station) === id) return
+      const recent = read('recent',[]).find(row => stationId(row) === stationId(station))
+      command({type:'play',station,line:streamIndex(station,recent?.sources[recent.lastLine]?.[0]),
+        volume:state.volume,revision:state.revision,queue:mediaQueue})
+    } catch (error) {
+      console.warn('Could not load the background station list',error)
+    } finally {
+      if (version === queueVersion) { pendingSteps = 0; lookingUp = false }
+    }
+  }
+  // A real network outage affects all URLs. Only wait after a working stream stalls.
+  function checkNetwork() {
+    if (!state.networkUntil || expired()) return
+    clearTimeout(watch)
+    if (Date.now() >= state.networkUntil) return stop('failed')
+    if (web && session?.state === 'interrupted') return pauseWeb()
+    if (navigator.onLine !== false) {
+      useReplacement()
+      return tune()
+    }
+    watch = setTimeout(checkNetwork, Math.min(1000, state.networkUntil-Date.now()))
+  }
+  window.addEventListener?.('online',checkNetwork)
   // A system pause is reversible. Keep the player, sleep deadline and lock-screen session.
   function pauseWeb(explicit = false) {
     if (expired() || !['live','loading','paused'].includes(state.status)) return
     clearTimeout(watch)
     clearTimeout(stable)
+    state.networkUntil = 0
     explicitPause ||= explicit
     if (state.status !== 'paused') send('paused')
     if (explicit) audio?.pause()
@@ -130,6 +203,13 @@
     function fail(stalled = false) {
       if (!current() || expired() || state.status === 'paused') return
       if (web && session?.state === 'interrupted') return pauseWeb()
+      if (started && navigator.onLine === false) {
+        clearStream()
+        state.networkUntil = Date.now() + OFFLINE_MS
+        send('loading')
+        checkNetwork()
+        return
+      }
       nextStream(stalled)
     }
     // Track actual progress, not network events. A stalled stream may still
@@ -167,6 +247,14 @@
       if (state.status === 'paused') resetWatch()
       started = true
       progress()
+      // A popup can disappear before playback starts. Only the audio owner
+      // writes history, once per selected stream, never on a UI state replay.
+      const playingUrl = state.station.sources[state.line][0]
+      if (state.playedUrl !== playingUrl) {
+        state.playedUrl = playingUrl
+        state.historyError = !rememberListen(state.station,state.line,
+          desktop || web ? currentEntry : undefined)
+      }
       send('live')
       // Re-enable the full fallback cycle only once playback has been stable.
       clearTimeout(stable)
@@ -230,14 +318,11 @@
       const action = (key,handler) => {
         try { navigator.mediaSession.setActionHandler(key,handler) } catch { /* Unsupported action. */ }
       }
-      action('pause', web ? () => pauseWeb(true) : () => stop())
-      action('play', web ? resumeWeb : () => {
-        if (state.status === 'failed') state.line = 0
-        state.failureId = null
-        attempts = 0
-        tune()
-      })
-      if (web) action('stop',() => stop())
+      action('pause',pauseMedia)
+      action('play',resumeMedia)
+      action('previoustrack',() => mediaStep(-1))
+      action('nexttrack',() => mediaStep(1))
+      action('stop',() => stop())
     }
     if (!/^https?:\/\//i.test(url)) return fail()
     const needsHls = format === 'HLS' && !(web && a.canPlayType('application/vnd.apple.mpegurl'))
@@ -266,7 +351,30 @@
     }
   }
   function command(c) {
+    if (expired() && c.type !== 'play' && c.type !== 'editCustom') return {...state}
     switch (c.type) {
+      case 'editCustom': {
+        if (mediaQueue?.keys) {
+          mediaQueue.keys = mediaQueue.keys.flatMap(key =>
+            key !== c.id ? [key] : c.station ? [stationId(c.station)] : [])
+        }
+        if (!state.station || state.station.code || state.station.sources[0][0] !== c.id) break
+        const url = state.station.sources[state.line][0]
+        const line = c.station?.sources.findIndex(route => route[0] === url) ?? -1
+        state.station = c.station || c.fallback
+        state.line = Math.max(0,line)
+        if (line < 0) {
+          state.playedUrl = null
+          attempts = 0
+          stop()
+        }
+        try {
+          if (!c.station) navigator.mediaSession.metadata = null
+          else if (navigator.mediaSession.metadata) navigator.mediaSession.metadata.title = c.station.name
+        } catch { /* Media Session is optional. */ }
+        if (line >= 0) send(state.status)
+        break
+      }
       case 'catalog': {
         const old = state.replacement || state.station
         if (!old?.code || c.code !== old.code || c.name !== old.name ||
@@ -274,6 +382,7 @@
         const url = state.station.sources[state.line][0]
         const index = c.station.sources.findIndex(route => route[0] === url)
         state.revision = c.revision
+        if (mediaQueue?.view === 'discover') mediaQueue.revision = c.revision
         if (index < 0 && audio) {
           // Retire a removed URL only after playback stops or stalls.
           state.replacement = c.station
@@ -291,14 +400,24 @@
         // Keep the original deadline and count this timeout exactly once.
         if (state.station || desktop) break
         Object.assign(state,c.state)
+        mediaQueue = c.queue
         attempts = c.attempts
         if (state.until && state.until <= Date.now()) stop()
+        else if (state.networkUntil) {
+          setSleep(state.until)
+          checkNetwork()
+        }
         else {
           setSleep(state.until)
           nextStream(true)
         }
         break
       case 'play':
+        cancelSteps()
+        mediaQueue = c.queue
+        if (c.resumeUntil) setSleep(c.resumeUntil)
+        state.playedUrl = null
+        state.historyError = false
         state.revision = c.revision || 0
         state.replacement = null
         state.failureId = null
@@ -309,7 +428,7 @@
         tune()
         break
       case 'stop': stop(); break
-      case 'resume': if (web) resumeWeb(); break
+      case 'resume': resumeMedia(); break
       case 'volume':
         state.volume = c.volume
         if (audio) {
@@ -318,7 +437,9 @@
         }
         break
       case 'sleep':
-        setSleep(c.minutes ? Date.now() + c.minutes * 60000 : 0)
+        if (!['loading','live','paused'].includes(state.status)) break
+        if (c.extend && (!state.until || state.until - Date.now() + c.minutes * 60000 > 240 * 60000)) break
+        setSleep(c.minutes ? (c.extend ? state.until : Date.now()) + c.minutes * 60000 : 0)
         send(state.status)
         break
     }
@@ -326,7 +447,9 @@
   }
   if (web) {
     function wake() {
-      if (!expired()) reconcile?.()
+      if (expired()) return
+      if (state.networkUntil) checkNetwork()
+      else reconcile?.()
     }
     session?.addEventListener?.('statechange', wake)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) wake() })

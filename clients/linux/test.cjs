@@ -2,6 +2,29 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const {Readable,PassThrough} = require('node:stream')
 const {relay,validate} = require('./bridge.cjs')
+const saveBackup = require('./backup.cjs')
+
+test('the packaged player can save local JSON backups only', () => {
+  const ui = {getURL:()=> 'wanderdial://app/index.html'}
+  function offer(changes={},source=ui) {
+    let result
+    const item = {
+      getURL:()=> 'blob:wanderdial://app/sample',getMimeType:()=> 'application/json',
+      getFilename:()=> 'WanderDial-backup.json',getTotalBytes:()=> 1234,
+      setSaveDialogOptions:options=>{result = options.filters[0].extensions},
+      ...changes
+    }
+    saveBackup({preventDefault(){result=false}},item,source,ui)
+    return result
+  }
+  assert.deepEqual(offer(),['json'])
+  assert.equal(offer({},{...ui}),false)
+  assert.equal(offer({getURL:()=> 'https://example.org/a.json'}),false)
+  assert.equal(offer({getURL:()=> 'blob:wanderdial://app.example.org/sample'}),false)
+  assert.equal(offer({getMimeType:()=> 'application/octet-stream'}),false)
+  assert.equal(offer({getFilename:()=> 'radio.exe'}),false)
+  assert.equal(offer({getTotalBytes:()=> 4194305}),false)
+})
 
 test('only public HTTP(S) targets without credentials', () => {
   for (const target of ['file:///etc/passwd','http://me:pw@example.com','http://0x7f000001',

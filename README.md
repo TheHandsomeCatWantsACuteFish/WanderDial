@@ -38,29 +38,29 @@ iPad 也可以通过 Safari 的共享菜单添加。电脑上的 Chrome 和 Edge
 - **锁屏与后台**　开始收听后，可在支持的设备上通过锁定屏幕或控制中心暂停、继续播放。后台播放和睡眠定时受系统限制。
 - **本地数据**　收藏和设置保存在本机，清除网站数据可能导致它们丢失。
 
-## 0.1.14 更新
+## 0.1.15 更新
 
-- **Android**　首次启动时可先听 80 个内置电台。再次打开时复用已读取的第一页，发现本机解压的目录损坏时会尝试重建。
-- **Chrome / Edge 扩展**　打开弹窗就能从 100 个内置电台中选台。完整目录在后台加载，期间可以收听、搜索和收藏，加载完成后继续播放。
-- **保留浏览位置**　切换语言或更新目录后，列表尽量停留在刚才浏览的电台。安卓和扩展在取消收藏或删除自建电台时也能保留位置。
-- **Windows 和 Linux**　打开后可先听 100 个内置电台，完整目录就绪后搜索结果会自动补全。加载失败时可重试或导入离线包。
-- **Linux 播放优化**　HLS 音频片段边接收边传给播放器，切台时释放旧连接。
+- **换设备也能带走收藏**　在旧设备导出收藏和自建台，换到新设备预览后合并。重复导入会跳过已有电台。
+- **更快找到想听的台**　支持按频率和台名连写搜索。切换栏目再回来，保留各自的搜索条件和浏览位置。
+- **锁屏也能切台**　在支持的设备上，用耳机或系统媒体键切换上一台、下一台。暂停后继续收听，睡眠定时仍按原时间结束。
+- **自定义睡眠定时**　可设置 1 至 240 分钟，临时想多听一会儿可加 15 分钟。
+- **短时断网自动重连**　已播通的电台断流且设备离线时，最多等 20 秒恢复网络。期间暂停或停止，恢复联网后不会自行开播。
 
 ## 下载与安装
 
 从旧版升级时，安卓直接覆盖安装。Windows 先退出旧版，再解压到新文件夹并打开 `WanderDial.exe`。浏览器扩展请解压到原文件夹并重新加载，以保留收藏和设置。
 
-**[从世界之声官网下载最新正式版](https://thehandsomecatwantsacutefish.github.io/WanderDial/#downloads)**。官网会在发布新版后自动更新下载链接和校验值。下表提供 0.1.14 的 GitHub 直链。
+**[从世界之声官网下载最新正式版](https://thehandsomecatwantsacutefish.github.io/WanderDial/#downloads)**。官网会在发布新版后自动更新下载链接和校验值。下表提供 0.1.15 的 GitHub 直链。
 
-| 平台 | 0.1.14 正式版 | 安装方法 |
+| 平台 | 0.1.15 正式版 | 安装方法 |
 | --- | --- | --- |
-| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14.apk) | 在手机上打开 APK，按提示安装。 |
-| Windows 10 / 11 x64 | [便携版 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Windows-x64-0.1.14.zip) | 完整解压，双击 `WanderDial.exe`。请保留同目录的 DLL 和 `ui` 文件夹。 |
-| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-x86_64.AppImage) | 便携版，赋予执行权限后运行。 |
-| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-amd64.deb) | 使用 APT 安装，从应用菜单启动。 |
-| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.14.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
+| Android 8.0 及以上 | [已签名 APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-0.1.15.apk) | 在手机上打开 APK，按提示安装。 |
+| Windows 10 / 11 x64 | [便携版 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-Windows-x64-0.1.15.zip) | 完整解压，双击 `WanderDial.exe`。请保留同目录的 DLL 和 `ui` 文件夹。 |
+| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-0.1.15-x86_64.AppImage) | 便携版，赋予执行权限后运行。 |
+| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-0.1.15-amd64.deb) | 使用 APT 安装，从应用菜单启动。 |
+| Chrome / Edge 桌面版 | [扩展 ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-Chrome-Edge-0.1.15.zip) | 解压到固定文件夹，按下方说明加载扩展。 |
 
-[发布说明与源码](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.14) · [SHA-256 校验值](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/SHA256SUMS.txt) · [电脑端详细指南](docs/desktop.md)
+[发布说明与源码](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.15) · [SHA-256 校验值](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/SHA256SUMS.txt) · [电脑端详细指南](docs/desktop.md)
 
 Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。程序尚未进行 Windows 代码签名，首次启动可能显示未知发布者提示。
 
@@ -70,13 +70,13 @@ Windows 版需要 .NET Framework 4.8 和 [WebView2 运行时](https://developer.
 
 ```sh
 # Ubuntu / Debian
-sudo apt install ./WanderDial-0.1.14-amd64.deb
+sudo apt install ./WanderDial-0.1.15-amd64.deb
 ```
 
 ```sh
 # AppImage
-chmod +x WanderDial-0.1.14-x86_64.AppImage
-./WanderDial-0.1.14-x86_64.AppImage
+chmod +x WanderDial-0.1.15-x86_64.AppImage
+./WanderDial-0.1.15-x86_64.AppImage
 ```
 
 **安装浏览器扩展**
@@ -98,9 +98,23 @@ chmod +x WanderDial-0.1.14-x86_64.AppImage
 
 - **找电台**　点「全球」选择国家或地区，选择「中国」后可继续按地区筛选。地区列表中的中国香港、中国澳门、中国台湾均可按完整名称搜索。也可以搜索台名、地区或类型，试试 `英国 BBC`。电脑上按 `Ctrl+K` 可直接搜索。
 - **切换播放源**　点播放器爱心右侧的双箭头（⇄），即可查看和选择同一电台的其他线路。开播或播放中连续 5 秒无响应时，播放器会尝试下一条线路。只有一个源时会重试一次。多条线路都失败时，可以点「重新连接」或「选择播放源」。仍可长按安卓电台或点击「···」查看详情。
-- **收藏与定时**　点爱心收藏电台，在「最近」里找回听过的电台。点月亮可设置 15 至 120 分钟后停止播放。
+- **收藏与定时**　点爱心收藏电台，在「最近」里找回听过的电台。点月亮选择预设时长或输入 1 至 240 分钟。剩余不超过 225 分钟时，还能再加 15 分钟。
 - **后台播放**　Android 支持系统媒体控制。Windows 和支持托盘的 Linux 桌面可从托盘恢复窗口或停止播放。没有托盘时，Linux 版保留任务栏入口。关闭扩展弹窗后，保持浏览器运行即可继续收听。
 - **添加自己的电台**　点「＋」输入 HTTPS 直播地址，或导入 UTF-8 编码的 M3U 电台列表。网页版只支持 HTTPS，其他版本也支持 HTTP。每次最多 1 MB、1,000 个电台。HLS 直播请直接粘贴播放地址。
+
+### 搜索与收听技巧
+
+**用耳机或锁屏控件切台**　播放时支持用系统的上一首、下一首切换电台。想听同一台的其他线路，点播放器里的 ⇄。系统暂停会保留睡眠定时，继续收听时仍按原时间结束。按键是否可用取决于设备、系统和浏览器。
+
+**按台名或频率找台**　试试搜 `CNR3`、`CNR 3`、`BBCWorldService` 或 `ＦＭ１０３．９`。完整目录加载后，收藏和最近收听也能按目录里的别名和频率搜索。没有结果时，点「清除筛选」会保留搜索词，方便扩大范围再找。切到其他栏目再回来，列表会尽量回到刚才浏览的位置。
+
+**编辑自建电台**　Android 长按电台，其他版本点电台行末的「⋯」，选择「编辑自建电台」。改名不会中断播放，改地址后点播放即可重新连接，收藏和收听记录会同步更新。要清空记录，Android 在「最近」页点「清空」，其他版本在「设置与更新」中点「清空最近收听」。
+
+### 备份与恢复
+
+在 Android 的「＋ → 备份与恢复」和其他版本的「设置与更新」中提供「导出备份」。将 `WanderDial-backup.json` 传到新设备，打开「恢复备份」，核对新增和跳过的条数后确认合并。原有数据会保留，重复导入不会增加副本。换机前请先确认新设备能打开备份。
+
+文件不含收听记录。自建台地址以明文保存，可能包含私人访问参数，请勿公开分享。目录中已下架的电台和 PWA 不支持的纯 HTTP 电台会跳过。此功能需要两端都使用支持备份的版本。
 
 ### 电脑端快捷键
 
@@ -115,7 +129,7 @@ chmod +x WanderDial-0.1.14-x86_64.AppImage
 
 ## 电台从哪里来
 
-目录基于 [Radio Browser](https://www.radio-browser.info/) 社区的公开数据。下表是 **0.1.12 至 0.1.14 随包目录**在 2026 年 12 月 16 日的快照，在线更新后的数量会变化。
+目录基于 [Radio Browser](https://www.radio-browser.info/) 社区的公开数据。下表是 **0.1.12 至 0.1.15 随包目录**在 2026 年 12 月 16 日的快照，在线更新后的数量会变化。
 
 | 范围与检测记录 | 电台 | 播放线路 | 有备用线路的电台 |
 | --- | ---: | ---: | ---: |
@@ -146,6 +160,8 @@ chmod +x WanderDial-0.1.14-x86_64.AppImage
 - 电台可能临时停播或限制收听地区。分类由台名和标签推断，同名台偶尔会被误合并。遇到失效线路、错误归类或合并问题，请[提交 Issue](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues/new)，附上台名、地区、使用平台、线路域名和现象。请勿公开个人信息、私有地址或带令牌的完整网址。
 
 ## 构建与维护
+
+[播放器开发与回归测试指南](docs/development.md) · [English](docs/development.en.md)
 
 源码包含 Android 客户端 `app/`、Windows、Linux 和扩展共用的界面与播放器 `clients/`，以及目录生成和检测脚本 `scripts/`。仓库已包含 `app/src/main/assets/stations.pack`，这是经 gzip 压缩的 SQLite 目录，构建客户端时无需重新检测电台。
 

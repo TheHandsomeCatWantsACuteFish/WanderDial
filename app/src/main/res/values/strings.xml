@@ -20,6 +20,12 @@
     <string name="about">About WanderDial</string>
     <string name="search">Search stations</string>
     <string name="sleep">Sleep timer</string>
+    <string name="custom_timer">Custom duration</string>
+    <string name="timer_range">Enter 1–240 minutes</string>
+    <string name="timer_extend">Add 15 min</string>
+    <string name="timer_cancel">Turn off timer</string>
+    <string name="waiting_network">Waiting for network</string>
+    <string name="network_timeout">The connection was interrupted. Reconnect to the network and try again.</string>
     <string name="add_station">Add station</string>
     <string name="exit_search">Exit search</string>
     <string name="search_hint">Search stations, regions or genres</string>
@@ -49,7 +55,7 @@
     <string name="empty_recent">Stations you listen to will appear here.</string>
     <string name="empty_custom">Tap + to enter a stream URL or import an M3U playlist.</string>
     <string name="no_streams">No stations match these filters.</string>
-    <string name="no_matches">No matches. Try a different search or region.</string>
+    <string name="reset_filters">Clear filters</string>
     <string name="catalog_error">Could not read the catalog. Try another category.</string>
     <string name="load_error">Could not load the catalog</string>
     <string name="clear_history">Clear listening history?</string>
@@ -73,6 +79,9 @@
     <string name="insecure">(unencrypted)</string>
     <string name="save_favorite">Add to favorites</string>
     <string name="remove_custom">Remove custom station</string>
+    <string name="edit_custom">Edit custom station</string>
+    <string name="custom_conflict">This URL is already in use or the station has changed. Check the list and try again.</string>
+    <string name="custom_replay">Stream URL updated. Press Play to listen.</string>
     <string name="remove_confirm">Remove this station?</string>
     <string name="remove_info">This will also remove it from favorites and history.</string>
     <string name="remove">Remove</string>
@@ -150,6 +159,17 @@
         <item>1 hour</item>
         <item>1 hour 30 min</item>
         <item>2 hours</item>
-        <item>Turn off timer</item>
     </string-array>
+    <string name="backup_title">Backup and restore</string>
+    <string name="backup_info">Favorites  %1$d\nCustom stations  %2$d\n\nHistory is excluded. Custom stream URLs are saved in plain text and may contain private tokens. Keep the file safe.</string>
+    <string name="export_backup">Export backup</string>
+    <string name="restore_backup">Restore backup</string>
+    <string name="empty_backup">There are no stations to back up.</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_save_error">Could not save the backup. Check the file size and free space.</string>
+    <string name="bad_backup">Choose a valid WanderDial backup (up to 4 MB).</string>
+    <string name="backup_preview">New favorites  %1$d\nNew custom stations  %2$d\nDuplicates skipped  %3$d\nUnavailable  %4$d\n\nExisting stations and favorites will be kept. Only restore backups you trust.</string>
+    <string name="merge_backup">Merge stations</string>
+    <string name="backup_merged">Merged on this device.</string>
+    <string name="backup_retry">The catalog changed. Select the backup again.</string>
 </resources>

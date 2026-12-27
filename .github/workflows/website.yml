@@ -5,7 +5,7 @@ on:
     paths: ['website/**', 'docs/*.png', 'clients/**', 'app/src/main/assets/stations.pack', '.github/workflows/website.yml']
   # Releases created by the repository token don't normally trigger the release event.
   workflow_run:
-    workflows: ['Publish signed Android and desktop packages', 'WanderDial Linux']
+    workflows: ['WanderDial Linux']
     types: [completed]
     branches: [main]
   release:

@@ -22,17 +22,17 @@ Windows、Linux 和 Chrome / Edge 扩展打开时先显示 100 个内置电台�
 **DEB** 适用于 Ubuntu 22.04 及以上、Debian 12 及以上的 amd64 桌面。安装后在应用菜单中搜索「世界之声」或 WanderDial，也可在终端运行 `wanderdial`。
 
 ```sh
-sudo apt install ./WanderDial-0.1.14-amd64.deb
+sudo apt install ./WanderDial-0.1.15-amd64.deb
 ```
 
 **AppImage** 适用于允许非特权用户命名空间的桌面环境。无需安装 DEB。
 
 ```sh
-chmod +x WanderDial-0.1.14-x86_64.AppImage
-./WanderDial-0.1.14-x86_64.AppImage
+chmod +x WanderDial-0.1.15-x86_64.AppImage
+./WanderDial-0.1.15-x86_64.AppImage
 ```
 
-如果提示缺少 FUSE，可运行 `./WanderDial-0.1.14-x86_64.AppImage --appimage-extract-and-run`。这只改变文件解压方式。若系统限制用户命名空间，请选 DEB 并保留系统的沙箱设置。
+如果提示缺少 FUSE，可运行 `./WanderDial-0.1.15-x86_64.AppImage --appimage-extract-and-run`。这只改变文件解压方式。若系统限制用户命名空间，请选 DEB 并保留系统的沙箱设置。
 
 两种格式共用当前用户的配置。桌面提供托盘时可通过托盘菜单恢复窗口、停止播放或退出。没有托盘时，最小化会保留任务栏入口。直接关闭窗口会停止播放。
 
@@ -40,7 +40,7 @@ chmod +x WanderDial-0.1.14-x86_64.AppImage
 
 建议使用最新的桌面浏览器，扩展使用 Manifest V3、后台音频页面和 Chrome 116 起提供的上下文查询接口。
 
-1. 下载 [WanderDial-Chrome-Edge-0.1.14.zip](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.14.zip)，解压到准备长期保留的文件夹。
+1. 下载 [WanderDial-Chrome-Edge-0.1.15.zip](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-Chrome-Edge-0.1.15.zip)，解压到准备长期保留的文件夹。
 2. 在 Chrome 地址栏打开 `chrome://extensions`，或在 Edge 地址栏打开 `edge://extensions`。
 3. 启用「开发者模式」，点击「加载已解压的扩展程序」或「加载解压缩的扩展」，选中**直接包含 manifest.json 的文件夹**。
 4. 在扩展菜单中固定「世界之声」。点击图标收听，关闭弹窗后可以继续播放。右上角的展开按钮可打开完整播放器。要停止播放，点播放器中的方形停止键。
@@ -69,6 +69,20 @@ chmod +x WanderDial-0.1.14-x86_64.AppImage
 
 ## 本地开发
 
+播放时可以用系统媒体键切到上一台或下一台。Windows 和 Linux 桌面版按当前搜索结果切台，扩展按开始播放时的列表切台，关闭弹窗后仍可使用。具体按键取决于系统和浏览器。系统暂停保留定时，继续时会重新连接直播。播放器里的停止键会取消定时，⇄ 可以选择当前电台的其他线路。
+
+当前窗口分别记住「发现电台」「我的收藏」「最近收听」「自建电台」的搜索词、地区、类型和浏览位置。再次点击当前栏目可以回到默认列表。更换国家或地区后，原来的省份会清空。按 `Ctrl+K` 或 `⌘K` 聚焦搜索框，按回车立即应用输入。清除筛选后若仍无结果，可再点「清空搜索」。
+
+试着输入 `CNR3`、`BBCWorldService` 或 `FM1039`。目录记录了 103.9 的电台可以通过 `103.9 FM` 和 `ＦＭ１０３．９` 找到。切换到收藏或最近收听后，仍能使用这些电台的目录关键词。添加或导入自建电台后会重置自建栏的筛选，避免新台被原先的条件隐藏。
+
+0.1.15 新增了自定义睡眠定时和短时断网恢复。测试方法、各端差异和预期结果见[播放器开发与回归测试](development.md)。
+
+点自建电台行末的「⋯」可以改台名、改地址或移除该台。改名不打断播放。更换当前台的地址后需要重新点播放。移除时会先确认，再一起移除这台的收藏和历史。只想清理收听记录时，请用「设置与更新 → 清空最近收听」。这个操作会清除上次成功播放的线路，保留收藏和自建电台，也不会停止正在播放的音频。
+
+更换电脑、浏览器配置或安装目录前，打开「设置与更新 → 收藏和自建电台 → 导出备份」。建议先将扩展展开为完整播放器，避免选择文件时关闭弹窗。在新设备上等完整目录加载后点「恢复备份」，核对数量后确认合并。备份文件是 `WanderDial-backup.json`。它包含自建台明文地址，不含历史，不能用作 `.airdial` 离线目录包。
+
+如果扩展的后台音频页面被浏览器回收，打开的播放器会在发现中断时回到待播放状态。点播放可以继续收听。浏览器仍在尝试连接备用线路时，保留原来的超时和换源规则。
+
 在 Windows x64 上安装 Node.js 24 和 .NET Framework 4.8，使用 PowerShell 在仓库根目录执行以下命令。
 
 ```powershell
@@ -83,8 +97,12 @@ npm ci --prefix clients
 node clients/test-desktop.mjs
 ./clients/test-windows.ps1 -Live
 node clients/test-streams.mjs
+node clients/test-web-session.mjs
 node clients/test-layout.mjs
+node clients/test-search.mjs
+node clients/test-media.mjs
 node clients/test-listening.mjs
+node clients/test-backup.mjs
 node clients/test-offline.mjs
 node clients/test-background.mjs
 node clients/test.mjs
@@ -92,6 +110,10 @@ $env:TEST_CHANNEL = 'msedge'
 node clients/test.mjs
 ```
 
-布局测试覆盖中英文、小窗口、长电台名、定时器和 M3U 导入。收听测试用本地音频验证备用线路、重新打开后从收藏收听和手动选源。后台测试连接本机模拟的 8 条无响应线路，检查超时切换、停止和睡眠定时。
+布局测试覆盖中英文、小窗口、长电台名、定时器和带引号的 M3U 分组名。收听测试用本地音频验证备用线路、收藏回放、手动选源、定时输入和延时。后台测试连接本机模拟的 8 条无响应线路，检查重复点击、超时切换、停止和睡眠定时。
+
+自建电台回归使用相同的测试命令。`test-listening.mjs` 会在两个窗口编辑同一台，模拟写入中途空间不足，并在首段音频返回前关闭弹窗。`test-offline.mjs` 检查历史上限和同地址的目录电台。`test-background.mjs` 检查离屏文档被回收后删除电台能否取消重试。
+
+备份回归使用 `node clients/test-backup.mjs`。安装 WebView2 Runtime 后运行 `./clients/test-windows.ps1 -Backup`，在独立测试配置中验证原生 Windows 宿主能下载由本地界面生成的 JSON。该检查使用临时文件，跳过手动选择保存路径的对话框。
 
 实播测试使用临时浏览器配置，通过 Chrome for Testing 和已安装的 Edge 联网检查 HLS、直接音频流、备用线路、更新校验及关闭页面后的播放。部分测试依赖实时网络和电台在线状态。Windows 版可在临时工作目录中使用 `WanderDial.exe --smoke-test`，会在独立配置中静音测试两种直播及更新，保存窗口截图和测试日志后退出。

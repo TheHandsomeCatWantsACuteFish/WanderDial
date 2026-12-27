@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("世界之声 · WanderDial")]
-[assembly: System.Reflection.AssemblyVersion("0.1.14.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.15.0")]
 
 sealed class WanderDial : Form
 {
@@ -26,6 +26,7 @@ sealed class WanderDial : Form
     readonly NotifyIcon tray = new NotifyIcon();
     readonly bool systemChinese = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
     readonly bool test;
+    readonly bool backupTest;
     readonly string profile;
 
     [STAThread]
@@ -33,13 +34,14 @@ sealed class WanderDial : Form
     {
         Application.EnableVisualStyles();
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-        Application.Run(new WanderDial(args.Length == 1 && args[0] == "--smoke-test"));
+        Application.Run(new WanderDial(args.Length == 1 ? args[0] : ""));
     }
 
-    WanderDial(bool check)
+    WanderDial(string mode)
     {
-        test = check;
-        profile = check ? Path.Combine(Path.GetTempPath(), "WanderDialTest-" + Guid.NewGuid())
+        backupTest = mode == "--backup-test";
+        test = backupTest || mode == "--smoke-test";
+        profile = test ? Path.Combine(Path.GetTempPath(), "WanderDialTest-" + Guid.NewGuid())
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AirDial");
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Text = systemChinese ? "世界之声 · WanderDial" : "WanderDial";
@@ -99,7 +101,7 @@ sealed class WanderDial : Form
             core.NavigationStarting += (s,e) => { e.Cancel = e.Uri != Root + "index.html"; };
             core.NewWindowRequested += (s,e) => { e.Handled = true; };
             core.PermissionRequested += (s,e) => { e.State = CoreWebView2PermissionState.Deny; };
-            core.DownloadStarting += (s,e) => { e.Cancel = true; };
+            core.DownloadStarting += SaveBackup;
             core.AddWebResourceRequestedFilter("http://bridge.airdial.example/*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += Relay;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
@@ -109,8 +111,10 @@ sealed class WanderDial : Form
                     SetLanguage(core.DocumentTitle != "WanderDial");
             };
             if (test) core.IsMuted = true;
+            if (backupTest) await core.AddScriptToExecuteOnDocumentCreatedAsync("localStorage.setItem('auto','false')");
             core.Navigate(Root + "index.html");
-            if (test) await Smoke(core);
+            if (backupTest) await CheckBackup(core);
+            else if (test) await Smoke(core);
         } catch (Exception e) {
             if (test) File.WriteAllText("smoke-error.txt", e.ToString());
             else MessageBox.Show((systemChinese ? "请检查程序文件是否完整，并安装 Microsoft Edge WebView2 运行时。" :
@@ -134,7 +138,7 @@ sealed class WanderDial : Form
                 || (target.Scheme != "http" && target.Scheme != "https") || target.IsLoopback || target.UserInfo.Length != 0)
                 throw new InvalidDataException();
             using (var req = new HttpRequestMessage(HttpMethod.Get, target)) {
-                req.Headers.UserAgent.ParseAdd("WanderDial/0.1.14");
+                req.Headers.UserAgent.ParseAdd("WanderDial/0.1.15");
                 if (e.Request.Headers.Contains("Range")) req.Headers.Range =
                     System.Net.Http.Headers.RangeHeaderValue.Parse(e.Request.Headers.GetHeader("Range"));
                 using (var response = await client.SendAsync(req)) {
@@ -148,6 +152,63 @@ sealed class WanderDial : Form
             if (test) File.AppendAllText("bridge.log", error.ToString() + "\n");
             if (!IsDisposed) e.Response = core.Environment.CreateWebResourceResponse(null, 502, "Unavailable", Cors);
         } finally { pending.Complete(); }
+    }
+
+    void SaveBackup(object sender, CoreWebView2DownloadStartingEventArgs e)
+    {
+        // Only a JSON blob created by the bundled UI can open a Save dialog.
+        var download = e.DownloadOperation;
+        if (!download.Uri.StartsWith("blob:" + Root, StringComparison.Ordinal)
+            || download.MimeType != "application/json" || download.TotalBytesToReceive > 4194304) {
+            e.Cancel = true;
+            return;
+        }
+        if (backupTest) {
+            e.Handled = true;
+            e.ResultFilePath = Path.Combine(profile, "test-backup.json");
+            return;
+        }
+        var deferral = e.GetDeferral();
+        BeginInvoke(new Action(delegate {
+            try {
+                e.Handled = true;
+                using (var dialog = new SaveFileDialog {
+                    FileName = "WanderDial-backup.json", Filter = "JSON (*.json)|*.json",
+                    AddExtension = true, DefaultExt = "json", OverwritePrompt = true
+                }) {
+                    if (dialog.ShowDialog(this) == DialogResult.OK &&
+                        String.Equals(Path.GetExtension(dialog.FileName), ".json", StringComparison.OrdinalIgnoreCase))
+                        e.ResultFilePath = dialog.FileName;
+                    else e.Cancel = true;
+                }
+            } finally { deferral.Complete(); }
+        }));
+    }
+
+    async Task CheckBackup(CoreWebView2 core)
+    {
+        string file = Path.Combine(profile, "test-backup.json");
+        for (int tick = 0; tick < 150; ++tick) {
+            await Task.Delay(200);
+            if (await core.ExecuteScriptAsync("!!document.querySelector('.station')") != "true") continue;
+            await core.ExecuteScriptAsync(
+                "insert([custom('Export test','https://example.org/test')]);" +
+                "$('settings').click(); $('exportLibrary').click(); $('options').querySelector('.primary').click()");
+            break;
+        }
+        for (int tick = 0; tick < 100; ++tick) {
+            await Task.Delay(150);
+            if (!File.Exists(file)) continue;
+            try {
+                string json = File.ReadAllText(file);
+                if (json.Contains("Export test") && json.Contains("WanderDial")) {
+                    File.WriteAllText("backup-ok.txt", "OK");
+                    Close();
+                    return;
+                }
+            } catch (IOException) { }
+        }
+        throw new IOException("WebView2 backup download failed");
     }
 
     async Task Smoke(CoreWebView2 core)

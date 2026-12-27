@@ -32,15 +32,19 @@ function fixture({limited=false}={}) {
   }
   const document={body:{append(a){audio=a}},hidden:false,addEventListener:listen,
     documentElement:{hasAttribute:key=>key==='data-pwa'}}
-  const window={document,addEventListener:listen,dispatchEvent(){}}
+  const skipped=[]
+  const window={document,addEventListener:listen,dispatchEvent(e){if(e.type==='radio-step')skipped.push(e.detail)}}
   const mediaSession={setActionHandler(key,handler){
     if (limited && key==='stop') throw new Error('Unsupported')
     keys[key]=handler
   }}
   const audioSession={state:'active',type:'auto',addEventListener:listen}
+  const navigator={mediaSession,audioSession:limited?undefined:audioSession,onLine:true}
   runInNewContext(readFileSync(new URL('ui/player.js',import.meta.url),'utf8'),{
-    Audio, window,document, navigator:{mediaSession,audioSession:limited?undefined:audioSession},
-    CustomEvent:class {},MediaMetadata:limited?undefined:class {constructor(info){Object.assign(this,info)}},
+    rememberListen:()=>true,currentEntry:s=>s,
+    Audio, window,document, navigator,
+    CustomEvent:class {constructor(type,{detail}){this.type=type;this.detail=detail}},
+    MediaMetadata:limited?undefined:class {constructor(info){Object.assign(this,info)}},
     URL,location:{href:'https://example.org/play/'},Hls:{DefaultConfig:{loader:class {}}},
     Date:{now:()=>now},performance:{now:()=>now},
     setTimeout(fn,ms){const task={time:now+ms,fn};timers.add(task);return task},
@@ -53,7 +57,17 @@ function fixture({limited=false}={}) {
   const sleep=()=>cmd({type:'sleep',minutes:1}).until
   const visibility=hidden=>{document.hidden=hidden;events.visibilitychange()}
   const freeze=ms=>{now+=ms}
-  return {keys,mediaSession,audioSession,events,audio,advance,freeze,state,play,sleep,cmd,visibility}
+  return {keys,mediaSession,audioSession,events,audio,advance,freeze,state,play,sleep,cmd,visibility,navigator,skipped}
+}
+{
+  const {keys,audioSession,play,audio,sleep,freeze,skipped,state}=fixture()
+  play();audio.onplaying()
+  keys.nexttrack();keys.previoustrack()
+  audioSession.state='interrupted';keys.nexttrack()
+  audioSession.state='active';sleep();freeze(61000)
+  keys.previoustrack();keys.play()
+  assert.equal(state().status,'idle')
+  assert.deepEqual(skipped,[1,-1])
 }
 {
   const {keys,audio,mediaSession,audioSession,advance,state,play,visibility,sleep,freeze,events}=fixture()
@@ -131,4 +145,19 @@ for (const event of ['timeupdate','pageshow','wake','retry','play']) {
   keys.play(); audio.onplaying()
   assert.equal(state().status,'live')
 }
-console.log('Simulated media controls, interruptions, suspended timers, lock/unlock and sleep expiry passed')
+for (const action of ['pause','sleep','recover','expired']) {
+  const {keys,play,audio,state,events,navigator,freeze,cmd}=fixture()
+  play()
+  audio.onplaying()
+  if(action==='sleep') cmd({type:'sleep',minutes:.01})
+  navigator.onLine=false
+  audio.onerror()
+  assert.ok(state().networkUntil)
+  if(action==='pause') keys.pause()
+  freeze(action==='expired' ? 21000 : 1000)
+  navigator.onLine=true
+  events.online()
+  assert.equal(state().status,{pause:'paused',sleep:'idle',recover:'loading',expired:'failed'}[action])
+  assert.equal(audio.plays,action==='recover' ? 2 : 1)
+}
+console.log('Simulated media controls, interruptions, offline recovery, suspended timers, lock/unlock and sleep expiry passed')

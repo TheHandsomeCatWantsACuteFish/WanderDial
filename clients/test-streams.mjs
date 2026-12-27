@@ -24,12 +24,17 @@ class Audio {
   removeAttribute() {}
   load() {}
 }
-const window = {chrome:{webview:{}}, dispatchEvent() {}}
+const events = {}
+const steps = []
+const window = {chrome:{webview:{}},dispatchEvent(e) { if (e.type === 'radio-step') steps.push(e.detail) },
+  addEventListener(type,fn){events[type]=fn}}
 const keys = {}
 const mediaSession = {setActionHandler(key,action) { keys[key] = action }}
+const navigator = {mediaSession,onLine:true}
 runInNewContext(readFileSync(new URL('ui/player.js',import.meta.url),'utf8'), {
-  Audio, window, navigator:{mediaSession}, MediaMetadata:class {}, URL, location:{href:'https://example.org/'},
-  CustomEvent:class {}, Hls:{DefaultConfig:{loader:class {}}},
+  rememberListen:()=>true,currentEntry:s=>s,
+  Audio, window, navigator, Date:{now:()=>now}, MediaMetadata:class {}, URL, location:{href:'https://example.org/'},
+  CustomEvent:class {constructor(type,{detail}){ this.type=type; this.detail=detail }}, Hls:{DefaultConfig:{loader:class {}}},
   performance:{now:() => now},
   setTimeout(fn,ms) {
     const timer = {fn,time:now+ms}
@@ -151,3 +156,85 @@ assert.equal(state().station,final)
 assert.equal(state().line,0)
 assert.equal(timers.size,0)
 console.log('Media buttons, catalog reorder, removed streams and stale updates OK')
+
+// Sleep deadlines are absolute, even when a timer fires late after suspension.
+play(1)
+audio.onplaying()
+const beforePause = audio
+const pauseDeadline = command({type:'sleep',minutes:7}).until
+keys.nexttrack()
+keys.previoustrack()
+assert.deepEqual(steps,[1,-1])
+keys.pause()
+assert.equal(state().status,'paused')
+assert.equal(mediaSession.playbackState,'paused')
+advance(25000)
+beforePause.onerror()
+keys.nexttrack()
+assert.deepEqual(steps,[1,-1])
+assert.equal(state().until,pauseDeadline)
+assert.equal(state().line,1)
+keys.play()
+audio.onplaying()
+assert.notEqual(audio,beforePause)
+assert.equal(state().status,'live')
+assert.equal(state().until,pauseDeadline)
+keys.pause()
+advance(pauseDeadline-now)
+keys.play()
+keys.nexttrack()
+assert.equal(state().status,'idle')
+assert.equal(state().until,0)
+assert.equal(mediaSession.playbackState,'none')
+assert.deepEqual(steps,[1,-1])
+console.log('Desktop media skip, pause, timer preservation and expiry passed')
+play()
+const first = command({type:'sleep',minutes:7}).until
+advance(1250)
+assert.equal(command({type:'sleep',minutes:15,extend:true}).until,first+900000)
+const connecting = audio
+keys.play()
+assert.equal(audio,connecting)
+now = first + 900001
+audio.onerror()
+assert.equal(state().status,'idle')
+assert.equal(timers.size,0)
+keys.stop()
+
+function loseConnection() {
+  navigator.onLine=true
+  play(1)
+  audio.onplaying()
+  navigator.onLine=false
+  audio.onerror()
+  assert.equal(state().networkUntil,now+20000)
+  assert.equal(state().line,1)
+}
+loseConnection()
+const waiting = audio
+advance(19000)
+assert.equal(audio,waiting)
+navigator.onLine=true
+events.online()
+assert.notEqual(audio,waiting)
+assert.equal(state().networkUntil,0)
+assert.equal(state().line,1)
+advance(5000)
+assert.equal(state().line,2)
+for (const reason of ['stop','timer','timeout','station']) {
+  loseConnection()
+  if(reason==='timer') command({type:'sleep',minutes:.01})
+  if(reason==='stop') command({type:'stop'})
+  if(reason==='station') play(2)
+  const previous = audio
+  advance(reason==='timeout' ? 20000 : 1000)
+  navigator.onLine=true
+  events.online()
+  assert.equal(audio,previous)
+  assert.equal(state().status,reason==='timeout'?'failed':reason==='station'?'loading':'idle')
+  assert.equal(state().networkFailure,reason==='timeout')
+  if(reason==='station') assert.equal(state().line,2)
+}
+command({type:'stop'})
+assert.equal(timers.size,0)
+console.log('Offline grace period, reconnect cancellation, timer extension and delayed wake OK')

@@ -10,13 +10,21 @@ import java.util.*;
 final class Station {
     final String name, code, area, genre;
     final JSONArray sources;
+    // Only present for entries resolved from the active catalog. Never serialize
+    // the search index into preferences or a personal backup.
+    private final String keywords;
 
     Station(String name, String code, String area, String genre, JSONArray sources) {
+        this(name, code, area, genre, sources, "");
+    }
+
+    private Station(String name, String code, String area, String genre, JSONArray sources, String keywords) {
         this.name = name;
         this.code = code;
         this.area = area;
         this.genre = genre;
         this.sources = sources;
+        this.keywords = keywords;
     }
 
     static Station from(Cursor cursor) throws JSONException {
@@ -25,7 +33,7 @@ final class Station {
                 cursor.getString(1),
                 cursor.getString(2),
                 cursor.getString(3),
-                new JSONArray(cursor.getString(4)));
+                new JSONArray(cursor.getString(4)), cursor.getString(5));
     }
 
     static Station from(JSONArray row) throws JSONException {
@@ -42,10 +50,11 @@ final class Station {
             URI uri = URI.create(address.trim());
             if (uri.getHost() == null
                     || uri.getUserInfo() != null
-                    || address.length() > 2048
+                    || address.length() > 4096
                     || !("https".equalsIgnoreCase(uri.getScheme())
                             || "http".equalsIgnoreCase(uri.getScheme()))) return null;
             String name = title.trim().isEmpty() ? uri.getHost() : title.trim();
+            if (uri.toASCIIString().length() > 4096) return null;
             String path = uri.getPath().toLowerCase(Locale.ROOT);
             String codec =
                     path.endsWith(".m3u8")
@@ -95,7 +104,11 @@ final class Station {
     }
 
     boolean matches(String search) {
-        if (search.isEmpty()) return true;
+        return matches(StationSearch.terms(search));
+    }
+
+    boolean matches(List<StationSearch.Term> terms) {
+        if (terms.isEmpty()) return true;
         Language.RegionLabel fixed = Language.RegionLabel.find(code, area);
         String text =
                 (name + " " + Language.aliases(area) + " " + code + " " + Language.aliases(genre)
@@ -104,7 +117,13 @@ final class Station {
                                 + (fixed == null ? "" : " " + fixed.zh + " " + fixed.en)
                                 + (fixed == Language.RegionLabel.MO ? " macau" : ""))
                         .toLowerCase(Locale.ROOT);
-        for (String word : Language.RegionLabel.normalize(search).split("\\s+")) if (!text.contains(word)) return false;
+        String joined = null;
+        for (StationSearch.Term word : terms) {
+            if (text.contains(word.text) || keywords.contains(word.text)) continue;
+            if (word.joined == null) return false;
+            if (joined == null) joined = StationSearch.joinName(name.toLowerCase(Locale.ROOT));
+            if (!joined.contains(word.joined)) return false;
+        }
         return true;
     }
 }

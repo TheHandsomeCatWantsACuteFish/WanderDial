@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const {execFile} = require('node:child_process')
 const {relay} = require('./bridge.cjs')
+const saveBackup = require('./backup.cjs')
 const smoke = process.argv.includes('--smoke-test')
 const ui = path.join(__dirname,'ui')
 const files = new Set(fs.readdirSync(ui))
@@ -62,7 +63,8 @@ async function start() {
   protocol.handle('wanderdial',handle)
   session.defaultSession.setPermissionCheckHandler(() => false)
   session.defaultSession.setPermissionRequestHandler((_contents,_permission,answer) => answer(false))
-  session.defaultSession.on('will-download',event => event.preventDefault())
+  session.defaultSession.on('will-download',(event,item,source) =>
+    saveBackup(event,item,source,win?.webContents))
   Menu.setApplicationMenu(null)
   win = new BrowserWindow({width:1080,height:738,minWidth:760,minHeight:565,
     title:'WanderDial',icon:path.join(ui,'128.png'),backgroundColor:'#faf9f4',

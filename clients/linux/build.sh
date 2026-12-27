@@ -29,7 +29,7 @@ cp -r "$build/WanderDial-Windows-x64-$version/ui" "$dest/"
 icon=$(base64 -w0 "$dest/ui/128.png")
 sed -i "s|href=\"48.png\"|href=\"data:image/png;base64,$icon\"|" "$dest/ui/index.html"
 grep -Fq " $version<br>" "$dest/ui/index.html"
-cp clients/linux/{main.cjs,bridge.cjs,smoke.cjs,package.json} "$dest/"
+cp clients/linux/{main.cjs,bridge.cjs,backup.cjs,smoke.cjs,package.json} "$dest/"
 ln -s ../../opt/wanderdial/wanderdial "$root/usr/bin/wanderdial"
 install -Dm644 clients/linux/wanderdial.desktop "$root/usr/share/applications/wanderdial.desktop"
 install -Dm644 "$dest/ui/128.png" "$root/usr/share/icons/hicolor/128x128/apps/wanderdial.png"

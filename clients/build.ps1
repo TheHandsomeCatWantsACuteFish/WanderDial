@@ -4,6 +4,11 @@ try {
 $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
 $work = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\build\clients'))
 $dest = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\out'))
+if ($env:WANDERDIAL_OUT) {
+    # Match build.mjs so local previews never replace an existing release archive.
+    $dest = [IO.Path]::GetFullPath($env:WANDERDIAL_OUT)
+    $env:WANDERDIAL_OUT = $dest.Replace('\','/').TrimEnd('/') + '/'
+}
 $win = "$dest\WanderDial-Windows-x64-$ver"
 $ext = "$dest\WanderDial-Chrome-Edge-$ver"
 node build.mjs

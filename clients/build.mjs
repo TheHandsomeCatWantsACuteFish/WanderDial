@@ -8,7 +8,7 @@ import initSqlJs from 'sql.js'
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const pkg = JSON.parse(read('package.json'))
 const ver = pkg.version
-const out = process.env.WANDERDIAL_OUT || '../out/'
+const out = (process.env.WANDERDIAL_OUT || '../out').replace(/[\\/]+$/,'') + '/'
 const work = '../build/clients/'
 const ext = out + 'WanderDial-Chrome-Edge-' + ver
 const win = out + 'WanderDial-Windows-x64-' + ver + '/ui'
@@ -46,10 +46,10 @@ for (const size of [16,32,48,128,256]) {
 for (const dir of [ext, win]) {
   const copy = (from, to) => copyFileSync(from, dir + '/' + to)
   copy(pack, 'stations.pack')
-  for (const file of ['style.css','language.js','player.js','catalog.js','app.js']) copy('ui/' + file, file)
+  for (const file of ['style.css','library.js','language.js','player.js','catalog.js','backup.js','app.js']) copy('ui/' + file, file)
   if (dir === ext) {
     cpSync('ui/_locales',dir + '/_locales',{recursive:true})
-    for (const file of ['manifest.json','worker.js','audio.html']) copy('ui/' + file, file)
+    for (const file of ['manifest.json','worker.js','audio.html','media-queue.js']) copy('ui/' + file, file)
   }
   const html = css.replace('<!--audio-->','<script src="starter.js"></script>' +
     (dir === win ? '<script src="hls.min.js"></script><script src="player.js"></script>' : ''))

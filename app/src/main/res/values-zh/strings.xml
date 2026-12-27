@@ -19,6 +19,12 @@
     <string name="about">关于世界之声</string>
     <string name="search">搜索电台</string>
     <string name="sleep">睡眠定时</string>
+    <string name="custom_timer">自定义时长</string>
+    <string name="timer_range">请输入 1 到 240 分钟</string>
+    <string name="timer_extend">再听 15 分钟</string>
+    <string name="timer_cancel">关闭定时</string>
+    <string name="waiting_network">等待网络恢复</string>
+    <string name="network_timeout">网络连接中断，请联网后重新播放。</string>
     <string name="add_station">添加电台</string>
     <string name="exit_search">退出搜索</string>
     <string name="search_hint">搜索台名、地区、类型</string>
@@ -48,7 +54,7 @@
     <string name="empty_recent">听过的电台会出现在这里</string>
     <string name="empty_custom">点右上角的加号，添加直播地址或导入 M3U 列表</string>
     <string name="no_streams">当前筛选没有可播放的电台</string>
-    <string name="no_matches">没有匹配的电台，试试其他关键词或地区</string>
+    <string name="reset_filters">清除筛选</string>
     <string name="catalog_error">无法读取目录，请重新选择分类</string>
     <string name="load_error">目录加载失败</string>
     <string name="clear_history">清空收听记录？</string>
@@ -72,6 +78,9 @@
     <string name="insecure">（非加密）</string>
     <string name="save_favorite">加入收藏</string>
     <string name="remove_custom">删除自建电台</string>
+    <string name="edit_custom">编辑自建电台</string>
+    <string name="custom_conflict">该地址已被占用或电台已变更，请核对后重试。</string>
+    <string name="custom_replay">播放地址已更新，点播放即可收听。</string>
     <string name="remove_confirm">删除这座电台？</string>
     <string name="remove_info">同时移除该台的收藏和收听记录。</string>
     <string name="remove">删除</string>
@@ -147,6 +156,17 @@
         <item>1 小时</item>
         <item>1 小时 30 分钟</item>
         <item>2 小时</item>
-        <item>关闭定时</item>
     </string-array>
+    <string name="backup_title">备份与恢复</string>
+    <string name="backup_info">收藏 %1$d 项，自建电台 %2$d 个。\n\n备份不含收听记录。自建台地址以明文保存，可能含私人访问参数，请妥善保管。</string>
+    <string name="export_backup">导出备份</string>
+    <string name="restore_backup">恢复备份</string>
+    <string name="empty_backup">没有可备份的电台。</string>
+    <string name="backup_saved">已保存备份文件。</string>
+    <string name="backup_save_error">未能保存备份，请检查文件大小和可用空间。</string>
+    <string name="bad_backup">请选择有效的世界之声备份文件（最大 4 MB）。</string>
+    <string name="backup_preview">新增收藏　%1$d\n新增自建电台　%2$d\n跳过重复项　%3$d\n无法匹配　%4$d\n\n已有电台和收藏会保留。仅恢复可信来源的备份。</string>
+    <string name="merge_backup">确认合并</string>
+    <string name="backup_merged">已合并到本机。</string>
+    <string name="backup_retry">电台目录已更新，请重新选择备份文件。</string>
 </resources>

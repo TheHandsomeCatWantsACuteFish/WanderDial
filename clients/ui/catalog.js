@@ -26,6 +26,29 @@ const country = code => fixedRegions.get(code)?.[locale] ??
   (code === 'ZZ' ? tr('其他地区') : code ? regionNames[locale].of(code) : tr('自建'))
 const areaName = area => fixedAreas.get(area)?.[locale] ?? tr(area)
 const searchRegions = new Map()
+const joinedName = text => text.toLowerCase().replace(/[ .-]/g,'')
+function searchTerms(input) {
+  // Keep this in sync with StationSearch.java. A bare number stays literal.
+  const normalized = input.normalize('NFKC').toLowerCase().replace(/[‐‑–—]/g,'-')
+    .replace(/(^|\s)(?:fm\s*(\d{2,4}(?:\.\d{1,2})?)|(\d{2,4}(?:\.\d{1,2})?)\s*(?:fm|mhz))(?=\s|$)/g,
+      (_,space,prefix,suffix) => space + (prefix || suffix).replace(/^([789]\d|10[0-8])(\d)$/,'$1.$2'))
+    .replace(/(^|\s)cnr\s+(\d{1,2})(?=\s|$)/g,'$1cnr$2')
+  return normalized.trim().split(/\s+/).filter(Boolean).map(text => {
+    const key = joinedName(text)
+    return {text,joined:key.length >= 3 && /[a-z]/.test(key) ? key : null}
+  })
+}
+function matchesSearch(station,terms) {
+  if (!terms.length) return true
+  const labels = station.keywords || searchLabels(station)
+  for (const term of terms) {
+    if (labels.includes(term.text)) continue
+    if (!term.joined) return false
+    station.joinedName ??= joinedName(station.name)
+    if (!station.joinedName.includes(term.joined)) return false
+  }
+  return true
+}
 function searchLabels(s) {
   const fixed = fixedRegion(s)
   if (s.code && !searchRegions.has(s.code)) {
@@ -35,38 +58,10 @@ function searchLabels(s) {
     ...(fixed ? [fixed.en, fixed['zh-CN'], fixed.alias] : []),
     searchRegions.get(s.code)].join(' ').toLowerCase()
 }
-function canParseUrl(url) {
-  if (URL.canParse) return URL.canParse(url)
-  try { new URL(url); return true } catch { return false }
-}
-function validRoutes(sources, maxLength = 4096) {
-  return Array.isArray(sources) && sources.length > 0 && sources.length <= 128 &&
-    sources.every(route => Array.isArray(route) && typeof route[0] === 'string' &&
-      route[0].length <= maxLength && /^https?:\/\//i.test(route[0]) && canParseUrl(route[0]) &&
-      typeof route[1] === 'string' && route[1].length && Number.isSafeInteger(route[2]) && route[2] >= 0)
-}
-function validStation(s) {
-  return typeof s?.name === 'string' && s.name.trim() && typeof s.code === 'string' &&
-    /^(?:[A-Z]{2})?$/.test(s.code) && typeof s.area === 'string' && typeof s.genre === 'string' &&
-    validRoutes(s.sources)
-}
-function read(key, fallback) {
-  let value
-  try { value = JSON.parse(localStorage.getItem(storagePrefix + key)) } catch { return fallback }
-  if (key === 'last') return validStation(value) ? value : fallback
-  if (Array.isArray(fallback)) return Array.isArray(value) ? value.filter(validStation) : fallback
-  if (key === 'volume' || key === 'priorVolume')
-    return Number.isFinite(value) && value >= 0 && value <= 1 ? value : fallback
-  return typeof value === typeof fallback ? value : fallback
-}
 function label(s) {
   const fixed = fixedRegion(s)
   const place = fixed ? [fixed[locale]] : [country(s.code), s.code === 'CN' ? areaName(s.area) : '']
   return [...place, tr(s.genre)].filter(Boolean).join(' · ')
-}
-const stationId = s => s.code ? s.code + ':' + s.name : s.sources[0][0]
-function compact({name, code, area, genre, sources}) {
-  return {name, code, area, genre, sources: typeof sources === 'string' ? JSON.parse(sources) : sources}
 }
 function emptyCatalog(original,partial) {
   return {stations:[],names:new Map(),lookup:new Map(),

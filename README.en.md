@@ -38,29 +38,29 @@ On iPad, use the Share menu in Safari. On desktop, look for the install option i
 - **Lock Screen and background playback.** On supported devices, pause and resume from the Lock Screen or Control Center. System restrictions can affect background playback and sleep timers.
 - **Local data.** Favorites and settings stay on your device. Clearing site data can remove them.
 
-## What’s new in 0.1.14
+## What’s new in 0.1.15
 
-- **Android.** Choose from 80 stations on first launch while the app unpacks the catalog. The app reuses the first page on subsequent launches and can rebuild a damaged local copy.
-- **Chrome / Edge.** The popup opens with 100 stations. Listen, search and save favorites while the full catalog loads. Playback continues when the rest of the stations appear.
-- **Keep your place.** The list stays near the same station when you change languages or update the catalog. Android and the extension also keep your place when you remove a favorite or a custom station.
-- **Windows and Linux.** Tune in to one of 100 stations while the full catalog loads. Search results fill in automatically. Retry a failed load or import an offline file.
-- **Linux playback.** HLS data reaches the player as it arrives, and changing stations closes the previous connection.
+- **Take your stations to a new device.** Export favorites and custom stations, preview the changes and merge them on another device. Importing twice skips duplicates.
+- **Find stations faster.** Search by dial frequency or type a station name without spaces. Each tab remembers its filters and scroll position.
+- **Skip stations from the lock screen.** On supported devices, use the previous and next buttons on a headset or in system controls. Pausing keeps the original sleep deadline.
+- **Set your own sleep timer.** Choose 1 to 240 minutes or add another 15 minutes while listening.
+- **Recover from a brief outage.** If a working stream stalls while offline, the player waits up to 20 seconds for the connection to return. Pausing or stopping during the wait cancels the reconnect.
 
 ## Download and install
 
 Upgrading from an earlier release? On Android, install over your existing app. On Windows, quit the old player, extract the new ZIP to a fresh folder and run `WanderDial.exe`. For Chrome or Edge, extract into the original folder and reload the extension to keep your favorites and settings.
 
-**[Download the latest stable version from the WanderDial website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/#downloads)**. Download links and checksums update automatically after each release. The direct GitHub links below point to release 0.1.14.
+**[Download the latest stable version from the WanderDial website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/#downloads)**. Download links and checksums update automatically after each release. The direct GitHub links below point to release 0.1.15.
 
-| Platform | Release 0.1.14 | Installation |
+| Platform | Release 0.1.15 | Installation |
 | --- | --- | --- |
-| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14.apk) | Open the APK on your phone and follow the installation prompts. |
-| Windows 10 / 11 x64 | [Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Windows-x64-0.1.14.zip) | Extract the entire archive and run `WanderDial.exe`. Keep the DLLs and the `ui` folder alongside it. |
-| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-x86_64.AppImage) | Make the portable file executable, then launch it. |
-| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-0.1.14-amd64.deb) | Install with APT and open WanderDial from the applications menu. |
-| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/WanderDial-Chrome-Edge-0.1.14.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
+| Android 8.0 or later | [Signed APK](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-0.1.15.apk) | Open the APK on your phone and follow the installation prompts. |
+| Windows 10 / 11 x64 | [Portable ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-Windows-x64-0.1.15.zip) | Extract the entire archive and run `WanderDial.exe`. Keep the DLLs and the `ui` folder alongside it. |
+| Linux x86-64 | [AppImage](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-0.1.15-x86_64.AppImage) | Make the portable file executable, then launch it. |
+| Ubuntu / Debian amd64 | [DEB](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-0.1.15-amd64.deb) | Install with APT and open WanderDial from the applications menu. |
+| Chrome / Edge on desktop | [Extension ZIP](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/WanderDial-Chrome-Edge-0.1.15.zip) | Extract the ZIP to a permanent folder and follow the steps below. |
 
-[Release notes and source](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.14) · [SHA-256 checksums](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.14/SHA256SUMS.txt) · [Desktop guide in Chinese](docs/desktop.md)
+[Release notes and source](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/tag/v0.1.15) · [SHA-256 checksums](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/releases/download/v0.1.15/SHA256SUMS.txt) · [Desktop guide in Chinese](docs/desktop.md)
 
 The Windows app requires .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The executable is unsigned, so Windows may display an unknown publisher warning.
 
@@ -70,13 +70,13 @@ Choose one option in your download directory. Use the **DEB** on Ubuntu 24.04 or
 
 ```sh
 # Ubuntu / Debian
-sudo apt install ./WanderDial-0.1.14-amd64.deb
+sudo apt install ./WanderDial-0.1.15-amd64.deb
 ```
 
 ```sh
 # AppImage
-chmod +x WanderDial-0.1.14-x86_64.AppImage
-./WanderDial-0.1.14-x86_64.AppImage
+chmod +x WanderDial-0.1.15-x86_64.AppImage
+./WanderDial-0.1.15-x86_64.AppImage
 ```
 
 **Install the browser extension**
@@ -98,9 +98,23 @@ Choose **System default**, **简体中文**, or **English**. Each client remembe
 
 - **Find a station.** Open **Worldwide** to choose a country or region. Select **China** for a second regional filter. You can search for **Hong Kong, China**, **Macao, China**, or **Taiwan, China** by the full name shown in the region list. Search by station, place, or genre. Try `英国 BBC` to find BBC stations in the UK. On desktop, press `Ctrl+K` to search.
 - **Switch streams.** Select the two arrows (⇄) next to the heart to choose another stream for the same station. If audio fails to start or stalls for 5 seconds, WanderDial tries the next stream. A station with only one stream gets one retry. If all streams fail, select **Try again** or **Choose a stream**. Single-stream stations offer **Try again**. You can still press and hold a station on Android or use **···** to see details.
-- **Save a station or set a timer.** Tap the heart to add a favorite. Open **Favorites** or **Recent** to find it again. The moon sets a sleep timer for 15 to 120 minutes.
+- **Save a station or set a timer.** Tap the heart to add a favorite. Open **Favorites** or **Recent** to find it again. Tap the moon for a preset or enter 1 to 240 minutes. You can add 15 minutes when 225 minutes or less remain.
 - **Listen in the background.** Android supports system media controls. Use the tray to restore the window or stop playback on Windows and supported Linux desktops. Without a tray, Linux keeps the window in the taskbar. You can close the extension popup and keep listening while the browser stays open.
 - **Add a station.** Use **＋** to enter an HTTPS stream URL or import a UTF-8 M3U station list. The web player requires HTTPS. Other versions also accept HTTP. Each import can contain up to 1,000 stations in a file of up to 1 MB. For an HLS stream, paste the stream URL directly.
+
+### Search and playback tips
+
+**Change stations from your headphones or lock screen.** Use the system’s previous and next track buttons while listening. To switch streams for the same station, use ⇄ in the player. Pausing from system controls keeps the original sleep deadline. Available controls depend on the device, operating system and browser.
+
+**Find a station by name or frequency.** Try `CNR3`, `CNR 3`, `BBCWorldService` or `FM103.9`. Once the full catalog loads, you can also search Favorites and Recent by catalog aliases and frequencies. If no stations match, **Clear filters** keeps your search text so you can look in a wider area. Switching tabs and coming back restores your place when possible.
+
+To edit a custom station, long-press its row on Android or open **⋯** on other clients. Choose **Edit custom station**. Renaming keeps the audio playing. After changing the URL, press Play to reconnect. Favorites and history follow the edit. To clear listening history, use **Clear** under **Recent** on Android or **Clear listening history** in Settings on other clients.
+
+### Backup and restore
+
+Open **＋ → Backup and restore** on Android or **Settings** on other clients. Choose **Export backup** and transfer `WanderDial-backup.json` to your new device. Choose **Restore backup**, review the counts and select **Merge stations**. Existing stations stay in place. Importing twice adds no duplicates. Verify the restored lists before removing the old app.
+
+The file excludes listening history. Custom URLs are stored in plain text and may contain private tokens. Keep the file private. The receiving app skips unavailable catalog entries. The PWA also skips HTTP-only stations. Both devices need a version with backup support.
 
 ### Desktop keyboard shortcuts
 
@@ -115,7 +129,7 @@ Use these in the player window or extension popup. Text fields and menus keep th
 
 ## Where the stations come from
 
-WanderDial builds its directory from the public [Radio Browser](https://www.radio-browser.info/) catalog. These figures describe the **snapshot bundled with 0.1.12 through 0.1.14**, dated December 16, 2026. Counts change as the catalog updates.
+WanderDial builds its directory from the public [Radio Browser](https://www.radio-browser.info/) catalog. These figures describe the **snapshot bundled with 0.1.12 through 0.1.15**, dated December 16, 2026. Counts change as the catalog updates.
 
 | Coverage and test reports | Stations | Streams | Stations with backups |
 | --- | ---: | ---: | ---: |
@@ -146,6 +160,8 @@ Searches, favorites, listening history, and custom stations stay on the device. 
 - Stations may go offline or restrict access by region. Genre labels come from station names and tags, and stations with similar names can be grouped incorrectly. [Open an issue](https://github.com/TheHandsomeCatWantsACuteFish/WanderDial/issues/new) with the station name, region, platform, stream hostname, and what happened. Omit personal information, private URLs, and access tokens.
 
 ## Build and maintain WanderDial
+
+[Player development and regression testing](docs/development.en.md) · [中文](docs/development.md)
 
 The repository includes the Android app in `app/`, the shared Windows, Linux and extension interface and player in `clients/`, and catalog tools in `scripts/`. The bundled `app/src/main/assets/stations.pack` is a gzip-compressed SQLite database. You can build all clients without scanning the stations again.
 

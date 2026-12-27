@@ -1,4 +1,4 @@
-param([string]$Archive, [switch]$Live)
+param([string]$Archive, [switch]$Live, [switch]$Backup)
 $ErrorActionPreference = 'Stop'
 $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package.json') -Raw | ConvertFrom-Json).version
 if (!$Archive) { $Archive = Join-Path $PSScriptRoot "../out/WanderDial-Windows-x64-$version.zip" }
@@ -9,7 +9,7 @@ if ([Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString() -ne "$ve
     throw 'Incorrect Windows application version'
 }
 foreach ($name in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll',
-    'LICENSE.txt','NOTICE.txt','ui/starter.js','ui/player.js','ui/sql-wasm.wasm','ui/hls.min.js') {
+    'LICENSE.txt','NOTICE.txt','ui/starter.js','ui/library.js','ui/backup.js','ui/player.js','ui/sql-wasm.wasm','ui/hls.min.js') {
     if (!(Test-Path -LiteralPath (Join-Path $test $name) -PathType Leaf)) { throw "Missing file $name" }
 }
 $ui = Join-Path $test 'ui'
@@ -22,6 +22,13 @@ if ($actual -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot '../app/src/
 }
 node (Join-Path $PSScriptRoot 'test-desktop.mjs') $ui
 if ($LASTEXITCODE -ne 0) { throw 'Extracted desktop UI failed its playback tests' }
+if ($Backup) {
+    $process = Start-Process -FilePath $exe -ArgumentList '--backup-test' -WorkingDirectory $test -WindowStyle Hidden -Wait -PassThru
+    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath (Join-Path $test 'backup-ok.txt'))) {
+        throw "Check WebView2 backup export in $test"
+    }
+    Write-Output 'Native WebView2 JSON export passed'
+}
 if ($Live) {
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -WorkingDirectory $test -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $test 'smoke-error.txt'))) {

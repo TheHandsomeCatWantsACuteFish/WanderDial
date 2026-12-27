@@ -26,7 +26,7 @@
 <main>
   <header>
     <h1 id="heading">发现电台</h1><span id="count">加载中…</span>
-    <label class="search" data-icon="search"><input type="search" id="search" placeholder="搜索电台、地区或类型" aria-label="搜索电台"><kbd>Ctrl K</kbd></label>
+    <label class="search" data-icon="search"><input type="search" id="search" maxlength="220" placeholder="搜索电台、地区或类型" aria-label="搜索电台"><kbd>Ctrl K</kbd></label>
   </header>
   <section id="deck" aria-label="播放器">
     <svg id="land" viewBox="0 0 490 205" preserveAspectRatio="none" aria-hidden="true">
@@ -91,6 +91,13 @@
       <input id="offlineFile" hidden type="file" accept=".airdial">
     </div>
     <p>自动模式优先使用 GitHub，失败后尝试 jsDelivr。只导入可信来源的 .airdial 文件。</p>
+    <h4>收藏和自建电台</h4>
+    <div class="update-actions">
+      <button id="exportLibrary">导出备份</button>
+      <button id="importLibrary">恢复备份</button>
+      <input id="libraryFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <button id="clearRecent">清空最近收听</button>
     <details class="shortcuts">
       <summary>键盘快捷键</summary>
       <div><span>上一台 / 下一台</span><kbd>← / →</kbd></div>
@@ -98,7 +105,7 @@
       <div><span>静音 / 恢复音量</span><kbd>M</kbd></div>
       <div><span>搜索电台</span><kbd>Ctrl K</kbd></div>
     </details>
-    <p><span>世界之声 · WanderDial</span> 0.1.14<br>直播直连电台，收藏和收听记录保存在本机。</p>
+    <p><span>世界之声 · WanderDial</span> 0.1.15<br>直播直连电台，收藏和收听记录保存在本机。</p>
   </div>
   <form id="customForm" hidden>
     <label>电台名称<input id="customName" required maxlength="100" placeholder="例如 我的音乐台"></label>
@@ -121,7 +128,7 @@
   </div>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="language.js"></script><script src="sql-wasm.js"></script><script src="sha256.min.js"></script>
-<script src="catalog.js"></script><!--audio--><script src="app.js"></script>
+<script src="library.js"></script><script src="language.js"></script><script src="sql-wasm.js"></script><script src="sha256.min.js"></script>
+<script src="catalog.js"></script><!--audio--><script src="backup.js"></script><script src="app.js"></script>
 <!--web-scripts-->
 </body></html>

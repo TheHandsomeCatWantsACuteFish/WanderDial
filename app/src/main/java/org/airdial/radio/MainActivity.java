@@ -30,6 +30,7 @@ import java.util.concurrent.*;
 @androidx.media3.common.util.UnstableApi
 public final class MainActivity extends Activity {
     private static final int OPEN_LIST = 7, OPEN_CATALOG = 8;
+    private static final int SAVE_BACKUP = 9, OPEN_BACKUP = 10;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private CatalogUpdates updates;
@@ -49,6 +50,17 @@ public final class MainActivity extends Activity {
     private List<Station> firstPage = Collections.emptyList();
     private int restoreIndex = -1, restoreTop;
     private String restoreId;
+    private static final class Position {
+        final int index, top;
+        final String id;
+        Position(int index, int top, String id) {
+            this.index = index;
+            this.top = top;
+            this.id = id;
+        }
+    }
+    private final Position[] tabPositions = new Position[4];
+    private boolean searchPending, catalogFailed;
     private String[] tabs;
     private final Icon[] tabIcons = new Icon[4];
     private final TextView[] tabTitles = new TextView[4];
@@ -95,10 +107,12 @@ public final class MainActivity extends Activity {
                 public void onServiceConnected(ComponentName component, IBinder binder) {
                     if (!(binder instanceof RadioService.LocalBinder local) || closed) return;
                     service = local.get();
+                    service.expireTimer();
                     service.library = library;
                     service.refreshMetadata();
                     if (service.station != null && pendingUrl == null) selected = service.station;
                     service.observer = MainActivity.this::updatePlayer;
+                    service.foregroundStep = MainActivity.this::step;
                     if (pendingUrl != null) play(selected, selected.lineFor(pendingUrl));
                     updatePlayer();
                 }
@@ -233,14 +247,8 @@ public final class MainActivity extends Activity {
                                         return;
                                     }
                                     firstPage = Collections.emptyList();
+                                    catalogFailed = true;
                                     if (tab == 0) refresh();
-                                    empty.setText(getString(R.string.catalog_retry));
-                                    empty.setOnClickListener(
-                                            v -> {
-                                                empty.setOnClickListener(null);
-                                                empty.setText(getString(R.string.loading));
-                                                openCatalog();
-                                            });
                                 });
                     }
                 });
@@ -280,7 +288,6 @@ public final class MainActivity extends Activity {
                         new Intent(this, RadioService.class).setAction(RadioService.LOCAL),
                         connection,
                         BIND_AUTO_CREATE);
-        main.post(timerTick);
     }
 
     @Override
@@ -304,7 +311,12 @@ public final class MainActivity extends Activity {
         }
         cancelNavigation();
         main.removeCallbacks(timerTick);
-        if (service != null) service.observer = null;
+        if (service != null) {
+            service.observer = null;
+            // A screen lock can arrive before the saved-list search debounce fires.
+            if (tab != 0) flushSearch();
+            service.backgroundQueue(tab == 0 ? null : rows, region, province, genre, query);
+        }
         if (bound) unbindService(connection);
         bound = false;
         service = null;
@@ -501,7 +513,7 @@ public final class MainActivity extends Activity {
                                 && first + visible + 10 >= total)
                             main.post(
                                     () -> {
-                                        if (tab == 0 && hasMore && !loading) loadPage(false);
+                                        if (tab == 0 && hasMore && !loading && !searchPending) loadPage();
                                     });
                     }
                 });
@@ -583,12 +595,14 @@ public final class MainActivity extends Activity {
         search.setHintTextColor(MUTED);
         search.setHint(getString(R.string.search_hint));
         search.setSingleLine(true);
+        search.setFilters(new InputFilter[]{new InputFilter.LengthFilter(220)});
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         search.setPadding(dp(16), 0, dp(12), 0);
         search.setBackground(shape(0xffebeee8, 22));
         search.setOnEditorActionListener(
                 (v, a, e) -> {
+                    flushSearch();
                     keyboard(false);
                     return true;
                 });
@@ -601,6 +615,9 @@ public final class MainActivity extends Activity {
 
                     public void afterTextChanged(Editable s) {
                         query = s.toString().trim().toLowerCase(Locale.ROOT);
+                        searchPending = true;
+                        cancelNavigation();
+                        generation++;
                         main.removeCallbacks(delayedRefresh);
                         main.postDelayed(delayedRefresh, 220);
                     }
@@ -705,6 +722,7 @@ public final class MainActivity extends Activity {
                     null,
                     () -> {
                         genre = s.equals("全部") ? "" : s;
+                        tabPositions[0] = null;
                         refresh();
                     });
             chips.add(chip);
@@ -722,7 +740,12 @@ public final class MainActivity extends Activity {
         } else im.hideSoftInputFromWindow(search.getWindowToken(), 0);
     }
 
+    private void flushSearch() {
+        if (searchPending) refresh();
+    }
+
     private void showSearch(boolean show) {
+        if (show && !searching) saveTabPosition();
         searching = show;
         toolbar.setVisibility(show ? View.GONE : View.VISIBLE);
         searchBar.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -732,13 +755,31 @@ public final class MainActivity extends Activity {
         nav.setVisibility(show ? View.GONE : View.VISIBLE);
         if (!show) search.setText("");
         keyboard(show);
-        refresh();
+        restoreTabPosition();
     }
 
     private void switchTab(int index) {
+        if (!searching && tab != index) saveTabPosition();
+        if (tab == index) tabPositions[index] = null;
         tab = index;
         if (searching) showSearch(false);
-        else refresh();
+        else restoreTabPosition();
+    }
+
+    private void saveTabPosition() {
+        if (restoreIndex < 0) rememberPosition();
+        tabPositions[tab] = restoreIndex < 0 ? null : new Position(restoreIndex, restoreTop, restoreId);
+        restoreIndex = -1;
+    }
+
+    private void restoreTabPosition() {
+        Position position = tabPositions[tab];
+        if (position != null) {
+            restoreIndex = position.index;
+            restoreTop = position.top;
+            restoreId = position.id;
+        }
+        refresh(position != null);
     }
 
     private boolean unfiltered() {
@@ -757,7 +798,7 @@ public final class MainActivity extends Activity {
         if (restoreIndex < 0 || loading || rows.isEmpty()) return;
         if (tab == 0 && !ready && restoreIndex >= rows.size()) return;
         if (hasMore && restoreIndex + 10 >= rows.size()) {
-            loadPage(false);
+            loadPage();
             return;
         }
         int pos = Math.min(restoreIndex, rows.size() - 1);
@@ -782,6 +823,7 @@ public final class MainActivity extends Activity {
         else if (restoreIndex < 0) rememberPosition();
         cancelNavigation();
         main.removeCallbacks(delayedRefresh);
+        searchPending = false;
         generation++;
         hasMore = false;
         loading = false;
@@ -809,7 +851,17 @@ public final class MainActivity extends Activity {
         action.setContentDescription(actionText.getText());
         action.setVisibility(searching && tab == 2 ? View.GONE : View.VISIBLE);
         empty.setText(getString(R.string.loading));
+        empty.setOnClickListener(null);
+        empty.setClickable(false);
         if (tab == 0) {
+            if (catalogFailed) {
+                empty.setText(R.string.catalog_retry);
+                empty.setOnClickListener(v -> {
+                    catalogFailed = false;
+                    refresh();
+                    openCatalog();
+                });
+            }
             if (ready) {
                 if (genre.isEmpty() && query.isEmpty()) {
                     Integer n =
@@ -820,7 +872,7 @@ public final class MainActivity extends Activity {
                                             : Integer.valueOf(catalog.count);
                     if (n != null) count.setText(String.format(Locale.US, "%,d", n));
                 }
-                if (!unfiltered()) loadPage(false);
+                    if (!unfiltered()) loadPage();
             }
             if (unfiltered() && !firstPage.isEmpty()) {
                 rows.addAll(firstPage.subList(0, Math.min(firstPage.size(), Catalog.PAGE)));
@@ -830,23 +882,40 @@ public final class MainActivity extends Activity {
         } else {
             List<Station> source =
                     tab == 1 ? library.stars : tab == 2 ? library.recent : library.added;
-            for (Station s : source) if (s.matches(query)) rows.add(s);
+            List<StationSearch.Term> terms = StationSearch.terms(query);
+            for (Station s : source) if (s.matches(terms)) rows.add(s);
             count.setText(String.valueOf(rows.size()));
-            empty.setText(
-                    !query.isEmpty()
-                            ? getString(R.string.no_hits)
-                            : tab == 1
-                                    ? getString(R.string.empty_favorites)
-                                    : tab == 2 ? getString(R.string.empty_recent) : getString(R.string.empty_custom));
+            if (rows.isEmpty() && !query.isEmpty()) showNoMatches();
+            else empty.setText(tab == 1 ? R.string.empty_favorites
+                    : tab == 2 ? R.string.empty_recent : R.string.empty_custom);
         }
         updatePlayer();
         list.setSelection(0);
         restorePosition();
     }
 
-    private void loadPage(boolean random) {
-        if (random) cancelNavigation();
-        int request = navigation;
+    private void showNoMatches() {
+        boolean filtered = tab == 0 && (!region.isEmpty() || !genre.isEmpty() || !province.isEmpty());
+        String label = getString(filtered ? R.string.reset_filters : R.string.clear_search);
+        String message = getString(R.string.no_hits) + "\n\n";
+        SpannableString text = new SpannableString(message + label);
+        text.setSpan(new android.text.style.ForegroundColorSpan(ACCENT), message.length(),
+                text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        empty.setText(text);
+        empty.setOnClickListener(v -> {
+            if (filtered) {
+                region = province = genre = "";
+                tabPositions[0] = null;
+                filters.scrollTo(0, 0);
+                refresh();
+            } else {
+                search.setText("");
+                flushSearch();
+            }
+        });
+    }
+
+    private void loadPage() {
         loading = true;
         int token = generation, offset = rows.size();
         // Restore deep lists in bounded batches instead of rescanning each filter 80 rows at a time.
@@ -856,20 +925,14 @@ public final class MainActivity extends Activity {
                 () -> {
                     try {
                         List<Station> result =
-                                catalog.page(cc, area, type, term, random ? -1 : offset, limit);
+                                catalog.page(cc, area, type, term, offset, limit);
                         main.post(
                                 () -> {
                                     if (closed || token != generation) return;
                                     loading = false;
-                                    if (random) {
-                                        if (request != navigation) return;
-                                        if (!result.isEmpty()) listen(result.get(0));
-                                        else toast(getString(R.string.no_streams));
-                                        return;
-                                    }
                                     hasMore = result.size() > limit;
                                     rows.addAll(result.subList(0, Math.min(result.size(), limit)));
-                                    empty.setText(getString(R.string.no_matches));
+                                    if (rows.isEmpty()) showNoMatches();
                                     adapter.notifyDataSetChanged();
                                     restorePosition();
                                 });
@@ -887,6 +950,7 @@ public final class MainActivity extends Activity {
     }
 
     private void sectionAction() {
+        flushSearch();
         if (tab == 3) addMenu();
         else if (tab == 2) {
             if (library.recent.isEmpty()) return;
@@ -902,7 +966,8 @@ public final class MainActivity extends Activity {
                             })
                     .show();
         } else if (tab == 0 && ready) {
-            if (!loading) loadPage(true);
+            cancelNavigation();
+            seekStation(selected, 0);
         } else if (!rows.isEmpty()) {
             int pos = new Random().nextInt(rows.size());
             if (selected != null && rows.size() > 1 && selected.id().equals(rows.get(pos).id()))
@@ -972,7 +1037,7 @@ public final class MainActivity extends Activity {
 
     private void listen(Station station) {
         cancelNavigation();
-        if (service != null && service.playing() && service.station != null
+        if (service != null && service.active() && service.station != null
                 && service.station.id().equals(station.id())) return;
         play(station, library.preferred(station));
     }
@@ -1011,14 +1076,20 @@ public final class MainActivity extends Activity {
     private void seekStation(Station anchor, int direction) {
         int request = ++navigation;
         seekingStation = true;
+        boolean startedPlaying = service != null && service.active();
         String cc = region, area = province, type = genre, term = query;
         Catalog db = catalog;
         io.execute(() -> {
             try {
-                Station next = db.neighbor(cc, area, type, term, anchor, direction);
+                Station next = direction == 0 ? db.shuffle(cc, area, type, term, anchor)
+                        : db.neighbor(cc, area, type, term, anchor, direction);
                 main.post(() -> {
                     if (closed || request != navigation) return;
                     seekingStation = false;
+                    if (service != null && (service.expireTimer() || (startedPlaying && !service.active()))) {
+                        cancelNavigation();
+                        return;
+                    }
                     if (next == null) {
                         queuedSteps = 0;
                         toast(getString(R.string.empty));
@@ -1047,12 +1118,17 @@ public final class MainActivity extends Activity {
     }
 
     private void step(int direction) {
+        flushSearch();
         if (seekingStation) {
             queuedSteps += direction;
             return;
         }
         List<Station> queue = rows;
         if (queue.isEmpty()) {
+            if (tab == 0 && ready && loading) {
+                seekStation(selected, direction);
+                return;
+            }
             toast(getString(R.string.empty));
             return;
         }
@@ -1082,37 +1158,77 @@ public final class MainActivity extends Activity {
         else updatePlayer();
     }
 
-    private final Runnable timerTick =
-            new Runnable() {
-                @Override
-                public void run() {
-                    updateTimer();
-                    main.postDelayed(this, 1000);
-                }
-            };
+    private final Runnable timerTick = () -> {
+        if (service != null && !service.expireTimer()) updateTimer();
+    };
 
     private void updateTimer() {
+        main.removeCallbacks(timerTick);
         long remaining = service == null ? 0 : service.deadline - SystemClock.elapsedRealtime();
+        if (remaining > 0) main.postDelayed(timerTick, (remaining - 1) % 60000 + 1);
         timerIcon.set(TIMER, remaining > 0 ? ACCENT : INK);
         String text = remaining > 0 ? getString(R.string.minutes, (remaining + 59999) / 60000) : "";
         if (!text.contentEquals(timerLabel.getText())) timerLabel.setText(text);
+        ((View) timerIcon.getParent()).setContentDescription(remaining > 0
+                ? getString(R.string.remaining, (remaining + 59999) / 60000) : getString(R.string.sleep));
     }
 
     private void timerDialog() {
         if (service == null) return;
-        int[] minutes = {15, 30, 45, 60, 90, 120, 0};
-        String[] labels = getResources().getStringArray(R.array.timer_choices);
+        int[] minutes = {15, 30, 45, 60, 90, 120};
+        List<String> labels = new ArrayList<>(Arrays.asList(getResources().getStringArray(R.array.timer_choices)));
+        labels.add(getString(R.string.custom_timer));
         long remaining = Math.max(0, service.deadline - SystemClock.elapsedRealtime());
+        boolean extend = remaining > 0 && remaining <= 225 * 60000L;
+        if (extend) labels.add(getString(R.string.timer_extend));
+        if (remaining > 0) labels.add(getString(R.string.timer_cancel));
         String info = remaining == 0 ? getString(R.string.sleep) : getString(R.string.remaining, (remaining + 59999) / 60000);
         new AlertDialog.Builder(this)
                 .setTitle(info)
                 .setItems(
-                        labels,
+                        labels.toArray(new String[0]),
                         (d, i) -> {
-                            if (service != null) service.timer(minutes[i]);
-                            toast(i == 6 ? getString(R.string.timer_off) : getString(R.string.timer_set, labels[i]));
+                            if (service == null) return;
+                            if (i < minutes.length) setTimer(minutes[i]);
+                            else if (i == minutes.length) customTimer();
+                            else if (extend && i == minutes.length + 1) {
+                                if (service.extendTimer()) toast(getString(R.string.remaining,
+                                        (service.deadline - SystemClock.elapsedRealtime() + 59999) / 60000));
+                            } else setTimer(0);
                         })
                 .show();
+    }
+
+    private void setTimer(int minutes) {
+        if (service == null) return;
+        service.timer(minutes);
+        toast(minutes == 0 ? getString(R.string.timer_off) :
+                getString(R.string.timer_set, getString(R.string.minutes, minutes)));
+    }
+
+    private void customTimer() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setHint(R.string.timer_range);
+        LinearLayout box = line(true);
+        box.setPadding(dp(22), dp(12), dp(22), 0);
+        add(box, input, MATCH_PARENT, 55);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.custom_timer).setView(box)
+                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.ok, null).show();
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
+            int minutes = 0;
+            try {
+                minutes = Integer.parseInt(input.getText().toString().trim());
+            } catch (NumberFormatException ignored) { }
+            if (minutes < 1 || minutes > 240) {
+                input.setError(getString(R.string.timer_range));
+                return;
+            }
+            setTimer(minutes);
+            dialog.dismiss();
+        });
     }
 
     private void regions() {
@@ -1150,6 +1266,7 @@ public final class MainActivity extends Activity {
                             else {
                                 region = next;
                                 province = "";
+                                tabPositions[0] = null;
                                 refresh();
                             }
                         })
@@ -1170,6 +1287,7 @@ public final class MainActivity extends Activity {
                         (d, i) -> {
                             region = "CN";
                             province = areas.get(i);
+                            tabPositions[0] = null;
                             refresh();
                         })
                 .show();
@@ -1225,7 +1343,8 @@ public final class MainActivity extends Activity {
         add(header, button(CLOSE, MUTED, 19, getString(R.string.close), dialog::dismiss), 38, 44);
         add(card, header, MATCH_PARENT, WRAP_CONTENT);
 
-        String reason = count == 1 ? getString(R.string.only_failed)
+        String reason = Objects.equals(service.error, R.string.network_timeout) ? getString(R.string.network_timeout)
+                : count == 1 ? getString(R.string.only_failed)
                 : getString(R.string.sources_failed, getResources().getQuantityString(R.plurals.route_count, count, count));
         TextView message = label(reason, 14, 0xff496461, false);
         message.setSingleLine(false);
@@ -1317,7 +1436,10 @@ public final class MainActivity extends Activity {
             options.add((active ? "●  " : "") + streamLabel(station, i));
         }
         options.add(library.liked(station) ? getString(R.string.unfavorite) : getString(R.string.save_favorite));
-        if (station.code.isEmpty()) options.add(getString(R.string.remove_custom));
+        if (station.code.isEmpty()) {
+            options.add(getString(R.string.edit_custom));
+            options.add(getString(R.string.remove_custom));
+        }
         new AlertDialog.Builder(this)
                 .setTitle(station.name)
                 .setItems(
@@ -1325,6 +1447,7 @@ public final class MainActivity extends Activity {
                         (d, i) -> {
                             if (i < n) play(station, i);
                             else if (i == n) like(station);
+                            else if (i == n + 1) manual(station);
                             else
                                 new AlertDialog.Builder(this)
                                         .setTitle(getString(R.string.remove_confirm))
@@ -1336,7 +1459,8 @@ public final class MainActivity extends Activity {
                                                     if (selected != null
                                                             && station.id().equals(selected.id())) {
                                                         pendingUrl = null;
-                                                        if (service != null) service.forget();
+                                                        if (service != null && service.station != null
+                                                                && station.id().equals(service.station.id())) service.forget();
                                                         selected = fallback;
                                                     }
                                                     library.remove(station);
@@ -1352,18 +1476,42 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.manage))
                 .setItems(
-                        new String[] {getString(R.string.manual), getString(R.string.import_list), getString(R.string.updates), getString(R.string.attribution), getString(R.string.language)},
+                        new String[] {getString(R.string.manual), getString(R.string.import_list), getString(R.string.updates), getString(R.string.attribution), getString(R.string.language), getString(R.string.backup_title)},
                         (d, i) -> {
-                            if (i == 0) manual();
+                            if (i == 0) manual(null);
                             if (i == 1) pickFile(OPEN_LIST);
                             if (i == 2) updateDialog();
                             if (i == 3) about();
                             if (i == 4) languageDialog();
+                            if (i == 5) backupDialog();
                         })
                 .show();
     }
 
-    private void manual() {
+    private void addCustom(List<Station> items) {
+        library.add(items);
+        if (selected != null && selected.code.isEmpty()) {
+            for (Station item : library.added) {
+                if (item.id().equals(selected.id())) {
+                    if (item != selected) updateCustomSelection(selected, item);
+                    break;
+                }
+            }
+        }
+        tabPositions[3] = null;
+        switchTab(3);
+    }
+
+    private void updateCustomSelection(Station old, Station next) {
+        if (selected == null || !selected.id().equals(old.id())) return;
+        boolean moved = !old.id().equals(next.id());
+        if (moved) pendingUrl = null;
+        selected = next;
+        if (service != null) service.editCustom(old, next);
+        if (moved) toast(getString(R.string.custom_replay));
+    }
+
+    private void manual(Station existing) {
         LinearLayout form = line(true);
         form.setPadding(dp(22), dp(12), dp(22), 0);
         EditText name = new EditText(this), url = new EditText(this);
@@ -1372,11 +1520,15 @@ public final class MainActivity extends Activity {
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         url.setHint(getString(R.string.stream_hint));
         url.setSingleLine(true);
+        if (existing != null) {
+            name.setText(existing.name);
+            url.setText(existing.url(0));
+        }
         add(form, name, MATCH_PARENT, 55);
         add(form, url, MATCH_PARENT, 55);
         AlertDialog dialog =
                 new AlertDialog.Builder(this)
-                        .setTitle(getString(R.string.add_station))
+                        .setTitle(existing == null ? R.string.add_station : R.string.edit_custom)
                         .setView(form)
                         .setNegativeButton(getString(R.string.cancel), null)
                         .setPositiveButton(getString(R.string.save), null)
@@ -1391,10 +1543,110 @@ public final class MainActivity extends Activity {
                                 url.setError(getString(R.string.invalid_url));
                                 return;
                             }
-                            library.add(Collections.singletonList(item));
-                            switchTab(3);
+                            if (existing == null) {
+                                addCustom(Collections.singletonList(item));
+                            } else {
+                                if (existing.id().equals(item.id())) {
+                                    item = new Station(item.name, "", existing.area, existing.genre, existing.sources);
+                                }
+                                if (!library.edit(existing, item)) {
+                                    url.setError(getString(R.string.custom_conflict));
+                                    return;
+                                }
+                                updateCustomSelection(existing, item);
+                                refresh(true);
+                            }
                             dialog.dismiss();
                         });
+    }
+
+    private void backupDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.backup_title)
+                .setMessage(getString(R.string.backup_info, library.stars.size(), library.added.size()))
+                .setNegativeButton(R.string.cancel, null)
+                .setNeutralButton(R.string.restore_backup, (d, i) -> {
+                    if (ready) pickFile(OPEN_BACKUP);
+                    else toast(getString(R.string.catalog_loading));
+                })
+                .setPositiveButton(R.string.export_backup, (d, i) -> {
+                    if (library.stars.isEmpty() && library.added.isEmpty()) {
+                        toast(getString(R.string.empty_backup));
+                        return;
+                    }
+                    Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                            .putExtra(Intent.EXTRA_TITLE, "WanderDial-backup.json");
+                    try {
+                        startActivityForResult(save, SAVE_BACKUP);
+                    } catch (ActivityNotFoundException e) {
+                        toast(getString(R.string.no_files));
+                    }
+                })
+                .show();
+    }
+
+    private void saveBackup(Uri uri) {
+        List<Station> custom = new ArrayList<>(library.added), stars = new ArrayList<>(library.stars);
+        io.execute(() -> {
+            try {
+                byte[] data = Backup.encode(custom, stars);
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IOException();
+                    out.write(data);
+                }
+                main.post(() -> toast(getString(R.string.backup_saved)));
+            } catch (Exception e) {
+                main.post(() -> toast(getString(R.string.backup_save_error)));
+            }
+        });
+    }
+
+    private void readBackup(Uri uri) {
+        if (!ready) {
+            toast(getString(R.string.catalog_loading));
+            return;
+        }
+        Catalog current = catalog;
+        io.execute(() -> {
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException();
+                Backup backup = Backup.read(in);
+                Map<String, Station> resolved = current.replacements(backup.favorites);
+                main.post(() -> {
+                    if (closed || isFinishing()) return;
+                    if (current != catalog) toast(getString(R.string.backup_retry));
+                    else previewBackup(backup, current, resolved);
+                });
+            } catch (Exception | StackOverflowError e) {
+                // Android's JSONTokener recurses on deeply nested input.
+                main.post(() -> toast(getString(R.string.bad_backup)));
+            }
+        });
+    }
+
+    private void previewBackup(Backup backup, Catalog current, Map<String, Station> resolved) {
+        Backup.Plan plan = backup.plan(library, resolved);
+        AlertDialog.Builder preview = new AlertDialog.Builder(this)
+                .setTitle(R.string.restore_backup)
+                .setMessage(getString(R.string.backup_preview, plan.stars.size(), plan.stations.size(),
+                        plan.duplicate, plan.missing))
+                .setNegativeButton(plan.empty() ? android.R.string.ok : R.string.cancel, null);
+        if (!plan.empty()) preview.setPositiveButton(R.string.merge_backup, (d, i) -> {
+            if (catalog != current) {
+                toast(getString(R.string.backup_retry));
+                return;
+            }
+            Backup.Plan latest = backup.plan(library, resolved);
+            if (latest.stars.size() != plan.stars.size() || latest.stations.size() != plan.stations.size()) {
+                previewBackup(backup, current, resolved);
+                return;
+            }
+            library.merge(latest);
+            refresh(true);
+            toast(getString(R.string.backup_merged));
+        });
+        preview.show();
     }
 
     private void pickFile(int request) {
@@ -1412,11 +1664,20 @@ public final class MainActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == OPEN_CATALOG) awaitingCatalog = false;
-        if ((request != OPEN_LIST && request != OPEN_CATALOG) || result != RESULT_OK || data == null || data.getData() == null)
+        if ((request != OPEN_LIST && request != OPEN_CATALOG && request != SAVE_BACKUP && request != OPEN_BACKUP)
+                || result != RESULT_OK || data == null || data.getData() == null)
             return;
         Uri uri = data.getData();
         if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
             toast(getString(R.string.local_file));
+            return;
+        }
+        if (request == SAVE_BACKUP) {
+            saveBackup(uri);
+            return;
+        }
+        if (request == OPEN_BACKUP) {
+            readBackup(uri);
             return;
         }
         if (request == OPEN_CATALOG) {
@@ -1453,8 +1714,7 @@ public final class MainActivity extends Activity {
                                             .setPositiveButton(
                                                     getString(R.string.do_import),
                                                     (d, b) -> {
-                                                        library.add(items);
-                                                        switchTab(3);
+                                                        addCustom(items);
                                                     })
                                             .setNegativeButton(getString(R.string.cancel), null)
                                             .show();

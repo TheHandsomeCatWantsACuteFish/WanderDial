@@ -1,6 +1,5 @@
 // Source strings are the Chinese UI. Only static controls and explicit labels are translated.
 const webPlayer = document.documentElement.hasAttribute('data-pwa')
-const storagePrefix = webPlayer ? 'wanderdial:' : ''
 const english = Object.freeze({
   "安装应用": "Install app",
   "安装完成": "Installed",
@@ -104,8 +103,48 @@ const english = Object.freeze({
   "收听过的电台会显示在这里": "Stations you listen to will appear here.",
   "点击「＋」添加自己的电台": "Tap + to add a station.",
   "从自建电台中移除": "Remove from custom stations",
+  "编辑自建电台": "Edit custom station",
+  "保存更改": "Save changes",
+  "该地址已被其他自建电台使用。": "Another custom station already uses this URL.",
+  "电台已在其他窗口变更，请重新打开。": "This station changed in another window. Reopen it to continue.",
+  "播放地址已更新，点播放即可收听。": "Stream URL updated. Press Play to listen.",
+  "同时从收藏和最近收听中移除该电台。": "This also removes the station from Favorites and History.",
+  "确认移除": "Remove station",
+  "取消": "Cancel",
+  "清空最近收听": "Clear listening history",
+  "清空本机的收听记录和上次播放的线路？收藏和自建电台会保留。": "Clear listening history and remembered streams on this device? Favorites and custom stations will be kept.",
+  "确认清空": "Clear history",
+  "已清空最近收听": "Listening history cleared",
+  "后台播放已中断，点播放即可继续。": "Background playback stopped. Press Play to continue.",
+  "收藏和自建电台": "Favorites and custom stations",
+  "清除筛选": "Clear filters",
+  "清空搜索": "Clear search",
+  "导出备份": "Export backup",
+  "恢复备份": "Restore backup",
+  "备份不含收听记录。自建台地址以明文保存，可能含私人访问参数，请妥善保管。": "History is excluded. Custom stream URLs are saved in plain text and may contain private tokens. Keep the file safe.",
+  "没有可备份的电台。": "There are no stations to back up.",
+  "备份过大或包含无效数据，无法导出。": "The backup is too large or contains invalid data.",
+  "请选择有效的世界之声备份文件（最大 4 MB）。": "Choose a valid WanderDial backup (up to 4 MB).",
+  "请等待完整目录加载后再恢复。": "Wait for the full catalog to load before restoring.",
+  "已有电台和收藏会保留。仅恢复可信来源的备份。": "Existing stations and favorites will be kept. Only restore backups you trust.",
+  "收藏数量": "Favorites",
+  "自建电台数量": "Custom stations",
+  "新增收藏": "New favorites",
+  "新增自建电台": "New custom stations",
+  "跳过重复项": "Duplicates skipped",
+  "无法匹配或不支持": "Unavailable or unsupported",
+  "确认合并": "Merge stations",
+  "列表已变更，请重新核对。": "The lists changed. Review the new counts.",
+  "已合并到本机。": "Merged on this device.",
   "请先播放电台": "Play a station first",
   "取消定时": "Turn off timer",
+  "等待网络恢复": "Waiting for network",
+  "网络连接中断，请联网后重新播放。": "The connection was interrupted. Reconnect to the network and try again.",
+  "睡眠定时 · 剩余 {n} 分钟": "Sleep timer · {n} min left",
+  "再听 15 分钟": "Add 15 min",
+  "自定义 1–240 分钟": "Custom: 1–240 min",
+  "设定": "Set",
+  "请输入 1 到 240 之间的整数": "Enter a whole number from 1 to 240",
   "仅支持 HTTP 和 HTTPS 直播地址": "Only HTTP and HTTPS streams are supported.",
   "无法保存到本机，请检查可用空间。": "Could not save changes. Check the available storage on this device.",
   "请检查名称和 HTTP(S) 直播地址": "Check the name and stream URL",
@@ -221,7 +260,9 @@ function localize() {
   locale = englishUI ? 'en' : 'zh-CN'
   document.documentElement.lang = locale
   document.title = tr('世界之声 · WanderDial')
-  document.getElementById('language').value = mode
+  const picker = document.getElementById('language')
+  if (!picker) return // The extension's audio document has no visible controls.
+  picker.value = mode
   for (const update of staticLabels) update()
   if (window.chrome?.action) chrome.action.setTitle({title:document.title})
 }

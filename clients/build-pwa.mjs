@@ -58,9 +58,9 @@ for (const size of [48,128,180,192,512]) {
 }
 // One small, same-origin script is enough to select and play a station. Keep data
 // external to HTML so names and URLs never become markup or inline script.
-const radio = [text('ui/language.js'),text('node_modules/js-sha256/build/sha256.min.js'),
+const radio = [text('ui/library.js'),text('ui/language.js'),text('node_modules/js-sha256/build/sha256.min.js'),
   text('ui/catalog.js'),'const webBundle = '+JSON.stringify(web),text('pwa/catalog.js'),
-  text('ui/player.js'),text('ui/app.js'),text('pwa/web.js')].join('\n;\n')
+  text('ui/player.js'),text('ui/backup.js'),text('ui/app.js'),text('pwa/web.js')].join('\n;\n')
 asset('radio.js',radio)
 const html = text('ui/index.html')
   .replace('<html ', '<html data-pwa ')
@@ -68,7 +68,7 @@ const html = text('ui/index.html')
   .replace('<!--web-head-->',text('pwa/head.html'))
   .replace('<!--web-tools-->',text('pwa/tools.html'))
   .replace('<!--web-settings-->',text('pwa/settings.html'))
-  .replace(/<script src="language\.js">[\s\S]*?<!--web-scripts-->/,'<script src="radio.js"></script>')
+  .replace(/<script src="library\.js">[\s\S]*?<!--web-scripts-->/,'<script src="radio.js"></script>')
 if (!html.includes('src="radio.js"')) throw Error('Missing web player script')
 asset('index.html',html)
 // Update the shell as a unit. The compact catalog is versioned by its own digest.

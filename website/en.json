@@ -31,6 +31,7 @@
   "apple_url": "https://support.apple.com/guide/iphone/iphea86e5236/ios",
   "stable": "Latest release",
   "updates": {
+    "0.1.15": "<strong>Move favorites and custom stations between devices in 0.1.15.</strong> Search by frequency, change stations with headset controls or set a sleep timer for 1 to 240 minutes. The player retries after brief network outages.",
     "0.1.14": "<strong>Android and the Chrome / Edge extension are now on 0.1.14.</strong> Start with 80 stations on your first Android launch or 100 on the extension, Windows and Linux while the full catalog loads. Keep your place when switching languages or updating stations."
   },
   "download": "Download",

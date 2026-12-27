@@ -1,126 +1,114 @@
 name: Publish signed Android and desktop packages
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/publish.yml']
-  workflow_dispatch:
+  workflow_call:
+
 permissions:
-  contents: read
+  contents: write
+  actions: read
+
 concurrency:
   group: publish-wanderdial
   cancel-in-progress: false
+
 jobs:
-  release:
+  publish:
     if: github.repository == 'TheHandsomeCatWantsACuteFish/WanderDial' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     env:
       GH_REPO: ${{ github.repository }}
-      VERSION: v0.1.14
-      INPUT_COMMIT: 8c170e034cab966a1aa99896068e95f8e746366d
-      SOURCE_COMMIT: 493784097d648026e2e1efe274b5147c0a2a45f6
+      # Only the public, signed APK is staged. Never send the signing key to CI.
+      INPUT_COMMIT: dbeee03822b234cdade9b7b11a3aaf1f1e1beaa8
+      APK_SHA256: d82f3b4a09afbe0533d1c368f048227c01d4d685b2b42acd8a9076da44624181
     steps:
-      - name: Verify the existing release, desktop packages and signed mobile builds
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: dist
+      - name: Check the release version, extension and Android identity
         shell: bash
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/releases/tags/$VERSION" > before.json
-          jq -e '.id == 490665447 and .tag_name == "v0.1.14" and (.draft or .prerelease or .immutable | not)' before.json
-          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$VERSION"
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/$VERSION" --jq .object.sha)" = "adc5dd643a67fb53a45b1a04333d3d9628870327"
-          gh release download "$VERSION" --dir packages --pattern 'WanderDial-*'
-          cat > SHA256SUMS.txt <<'SUMS'
-          1693aa1b6ef7bbd556a3dae6092a2e33089ee2a3cfa21239417cd89b3e8f60a0  WanderDial-0.1.14-x86_64.AppImage
-          ffbd86b9d58861af66b4d160a52f349d6fff62dcacd3830e917ab99f949ac93f  WanderDial-0.1.14-amd64.deb
-          858021873b6229ce837a56204bd2200b6d4b367d7a92c87b9719536ebefac65e  WanderDial-Windows-x64-0.1.14.zip
-          706c8e8f3c72a27c990c317d435c58b0688cf07b4fe950ce63126e2c6b09f4a5  WanderDial-0.1.14.apk
-          017f806e706d3332d6b7d0fc500bbd69d5865eef5f57d6bcbb9ca2ab0974e8b5  WanderDial-Chrome-Edge-0.1.14.zip
-          SUMS
-          # On retry, verify existing archives without overwriting them.
-          if [[ ! -f packages/WanderDial-0.1.14.apk || ! -f packages/WanderDial-Chrome-Edge-0.1.14.zip ]]; then
-            curl --fail --silent --show-error --location --retry 4 --max-time 180 \
-              "https://codeload.github.com/$GH_REPO/zip/$INPUT_COMMIT" -o transfer.zip
-            for name in WanderDial-0.1.14.apk WanderDial-Chrome-Edge-0.1.14.zip; do
-              if [[ ! -f packages/$name ]]; then
-                unzip -p transfer.zip "*/transfer0114/$name.??" > "packages/$name"
-              fi
-            done
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' clients/package.json)
+          [[ "$(git log -1 --format=%s)" == "Release WanderDial $version "* ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          apk="dist/WanderDial-$version.apk"
+          extension="dist/WanderDial-Chrome-Edge-$version.zip"
+          unzip -tq "$extension"
+          unzip -p "$extension" manifest.json | jq -e --arg v "$version" '.version == $v'
+          for file in audio.html worker.js media-queue.js player.js library.js backup.js app.js; do
+            unzip -p "$extension" "$file" | sed 's/\r$//' | cmp - "clients/ui/$file"
+          done
+          curl -fsSL --retry 4 --max-time 180 "https://codeload.github.com/$GH_REPO/zip/$INPUT_COMMIT" -o input.zip
+          unzip -p input.zip '*/signed/part.??' > "$apk"
+          echo "$APK_SHA256  $apk" | sha256sum -c -
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
           fi
-          (cd packages && sha256sum --check --strict ../SHA256SUMS.txt)
-          unzip -tq packages/WanderDial-Chrome-Edge-0.1.14.zip
-          unzip -p packages/WanderDial-Chrome-Edge-0.1.14.zip manifest.json | jq -e '.version == "0.1.14"'
-          # Verify the APK, then hash the DER certificate independently of apksigner's labels.
-          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          if [[ ! -x $signer ]]; then
-            signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          fi
-          "$signer" verify --verbose --print-certs-pem packages/WanderDial-0.1.14.apk | tee cert.txt
+          "$tools/aapt" dump badging "$apk" > badging.txt
+          code=$(awk '$1 == "versionCode" {print $2}' app/build.gradle)
+          grep -F "package: name='org.airdial.radio' versionCode='$code' versionName='$version'" badging.txt
+          ! grep -q '^application-debuggable' badging.txt || exit 1
+          "$tools/apksigner" verify --verbose --print-certs-pem "$apk" > cert.txt
           python3 - <<'PY'
           import hashlib, pathlib, re, ssl
-          report = pathlib.Path("cert.txt").read_text()
-          certs = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", report, re.S)
+          certs = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", pathlib.Path("cert.txt").read_text(), re.S)
           fingerprints = {hashlib.sha256(ssl.PEM_cert_to_DER_cert(c)).hexdigest() for c in certs}
           if fingerprints != {"3c88182ef014171aa9f5ba302bea51383daf917a833514c93edd79f761c773e2"}:
-              raise SystemExit(f"Unexpected Android signing certificates: {fingerprints}")
-          print("Verified the WanderDial release signing certificate")
+              raise SystemExit("Unexpected Android signing certificate")
           PY
-      - name: Add Android and the extension to the existing release and verify public files
+      - name: Require Android tests on the same commit
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
           set -euo pipefail
-          for name in WanderDial-0.1.14.apk WanderDial-Chrome-Edge-0.1.14.zip; do
-            if ! jq -e --arg name "$name" '.assets[] | select(.name == $name)' before.json >/dev/null; then
-              gh release upload "$VERSION" "packages/$name"
-            fi
+          for attempt in {1..90}; do
+            status=$(gh api "repos/$GH_REPO/actions/workflows/android.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '.workflow_runs[0].conclusion // "pending"')
+            case "$status" in
+              success) exit 0 ;;
+              pending) sleep 10 ;;
+              *) echo "Android build ended with $status"; exit 1 ;;
+            esac
           done
-          gh release download "$VERSION" --dir readback --pattern 'WanderDial-*0.1.14*'
-          (cd readback && sha256sum --check --strict ../SHA256SUMS.txt)
-          # Do not touch the desktop assets or move the original desktop tag.
-          if ! gh release download "$VERSION" --pattern SHA256SUMS.txt --output current.txt || ! cmp -s current.txt SHA256SUMS.txt; then
-            gh release upload "$VERSION" SHA256SUMS.txt --clobber
+          exit 1
+      - name: Publish only after downloading and checking the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          {
+            sed -n "/^## $VERSION 更新$/,/^## 下载与安装$/{ /^## 下载与安装$/!p; }" README.md
+            echo 'Android 请直接覆盖安装。Windows 请完整解压。扩展请解压到原目录并重新加载。'
+            echo
+            sed -n "/^## What.*new in $VERSION$/,/^## Download and install$/{ /^## Download and install$/!p; }" README.en.md
+            echo 'Install the APK over your existing app. Extract the entire Windows ZIP. For Chrome or Edge, extract into the original directory and reload the extension.'
+            echo
+            echo '[中文官网](https://thehandsomecatwantsacutefish.github.io/WanderDial/) · [English website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)'
+          } > notes.md
+          test "$(grep -c '^## ' notes.md)" = 2
+          cd dist
+          files=("WanderDial-$VERSION.apk" "WanderDial-Windows-x64-$VERSION.zip" "WanderDial-Chrome-Edge-$VERSION.zip" "WanderDial-$VERSION-x86_64.AppImage" "WanderDial-$VERSION-amd64.deb")
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          if gh release view "$tag" --json isDraft,targetCommitish > ../existing.json 2>/dev/null; then
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' ../existing.json
+            gh release upload "$tag" "${files[@]}" SHA256SUMS.txt --clobber
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --title "世界之声 WanderDial $VERSION" --notes-file ../notes.md "${files[@]}" SHA256SUMS.txt
           fi
-          gh release download "$VERSION" --pattern SHA256SUMS.txt --output published.txt
-          cmp SHA256SUMS.txt published.txt
-
-          cat > notes.md <<'NOTES'
-          ## 世界之声 0.1.14
-
-          **Android、Windows、Linux 和 Chrome / Edge 扩展均已更新到 0.1.14。** 已安装本版 Windows 或 Linux 的用户可以继续使用原安装包。
-
-          - **Android** 首次启动时可先听 80 个电台。直接覆盖安装已签名的 APK 即可保留收藏和设置。
-          - **Chrome / Edge** 打开弹窗即可从 100 个电台中选台，完整目录加载时可继续播放、搜索和收藏。升级时请解压到原文件夹，在扩展管理页点击「重新加载」。
-          - 安卓和扩展在切换语言、更新目录或取消收藏时保留浏览位置。自动检查目录失败后，15 分钟后再次打开应用即可重试。
-          - **Windows 和 Linux** 打开后可先听 100 个内置电台。Linux 播放 HLS 时逐段接收数据，切台后释放旧连接。
-          - Windows 请完整解压 ZIP 后运行 `WanderDial.exe`。Ubuntu 和 Debian 可用 `sudo apt install ./WanderDial-0.1.14-amd64.deb`。使用 AppImage 前请赋予执行权限。
-
-          ## WanderDial 0.1.14
-
-          **Android, Windows, Linux and the Chrome / Edge extension are all on 0.1.14.** The Windows and Linux packages are unchanged since the initial 0.1.14 release.
-
-          - **Android** offers 80 stations on first launch while the catalog loads. Install the signed APK over your current app to keep favorites and settings.
-          - **Chrome / Edge** opens with 100 stations. Listen, search and save favorites as the full catalog loads. To upgrade, extract the ZIP into the original folder and reload it in the extensions manager.
-          - Android and the extension keep your place after language changes, catalog updates and favorite removals. If an automatic check fails, reopen the player after 15 minutes to retry.
-          - **Windows and Linux** start with 100 stations. Linux plays HLS data as it arrives and closes old connections when you switch stations.
-          - On Windows, extract the full ZIP and run `WanderDial.exe`. On Ubuntu or Debian, use `sudo apt install ./WanderDial-0.1.14-amd64.deb`. Make the AppImage executable before launching.
-
-          [中文官网](https://thehandsomecatwantsacutefish.github.io/WanderDial/) · [English website](https://thehandsomecatwantsacutefish.github.io/WanderDial/en/)
-          NOTES
-          echo >> notes.md
-          echo "[Android 与扩展源码 · Android and extension source](https://github.com/$GH_REPO/tree/$SOURCE_COMMIT) · [桌面版源码 · Desktop source](https://github.com/$GH_REPO/tree/$VERSION)" >> notes.md
-          gh release edit "$VERSION" --title '世界之声 WanderDial 0.1.14 · Android, Windows, Linux & Chrome / Edge' --notes-file notes.md
-
-          # Retire only the duplicate 0.1.12 attachments after checking their original release.
-          for name in WanderDial-0.1.12.apk WanderDial-Chrome-Edge-0.1.12.zip; do
-            if [[ -f packages/$name ]]; then
-              gh release download v0.1.12 --dir original --pattern "$name"
-              cmp "packages/$name" "original/$name"
-              gh release delete-asset "$VERSION" "$name" --yes
-            fi
-          done
-          gh release view "$VERSION" --json assets,url --jq '{url, assets: [.assets[].name]}'
+          gh release download "$tag" --dir verification --pattern 'WanderDial-*' --pattern 'SHA256SUMS.txt'
+          cmp SHA256SUMS.txt verification/SHA256SUMS.txt
+          (cd verification && sha256sum -c --strict SHA256SUMS.txt)
+          gh release edit "$tag" --draft=false --latest
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$tag"
+          gh release view "$tag" --json url,isDraft,tagName

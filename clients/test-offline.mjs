@@ -42,6 +42,7 @@ try {
     dispatch = (type,c) => {
       if (type !== 'play') return
       order.push(c.station.name)
+      rememberListen(c.station,c.line,currentEntry)
       reflect({station:c.station,line:c.line,status:'live'})
     }
     selectView('recent')
@@ -83,6 +84,27 @@ try {
   })
   assert.equal(quota,true)
   console.log('Full storage leaves favorites intact and playback working')
+  const sync = await page.evaluate(() => {
+    const stations = Array.from({length:101},(_,i)=>custom('Queue '+i,'https://example.org/list/'+i))
+    store('recent',stations.slice(0,100))
+    selectView('recent')
+    rememberListen(stations[99],0)
+    rememberListen(stations[100],0)
+    reconcileRecent()
+    // The actual least recent entry was #98. The visible tail was just played.
+    const tail = results.slice(-2).map(item=>item.name)
+    const size = results.length
+    const personal = stations[99]
+    const listed = {...personal,name:'Catalog',code:'GB'}
+    store('favorites',[personal,listed])
+    store('custom',[personal])
+    store('recent',[personal,listed])
+    store('last',listed)
+    editCustom(personal,null)
+    return [size,tail,read('favorites',[]).map(s=>s.name),results.map(s=>s.name),read('last',null).name]
+  })
+  assert.deepEqual(sync,[100,['Queue 99','Queue 100'],['Catalog'],['Catalog'],'Catalog'])
+  console.log('History eviction respects play order and custom removal preserves a shared catalog URL')
 
   const second = await open()
   // Two pages have the same original version. Let the one with the newer manifest finish first.

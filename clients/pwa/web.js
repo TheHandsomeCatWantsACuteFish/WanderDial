@@ -98,9 +98,4 @@
   list.addEventListener('click',() => { if (document.activeElement === search) finishSearch() })
   new MutationObserver(() => { done.textContent = tr('完成') })
     .observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
-  if (navigator.mediaSession) {
-    for (const [action,id] of [['previoustrack','prev'],['nexttrack','next']]) {
-      try { navigator.mediaSession.setActionHandler(action,() => $(id).click()) } catch { /* Optional action. */ }
-    }
-  }
 })()

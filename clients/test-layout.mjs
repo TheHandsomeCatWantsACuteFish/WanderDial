@@ -47,6 +47,20 @@ try {
     }
   }
   console.log('16 layout checks passed with long names and active sleep timer')
+  for (const language of ['zh','en']) {
+    await page.evaluate(lang=>{store(pref,lang);changeLanguage()},language)
+    for (const [width,height] of [[320,480],[420,574],[585,320]]) {
+      await page.setViewportSize({width,height})
+      await page.click('#sleep')
+      assert.deepEqual(await page.evaluate(()=>[
+        $('panel').scrollWidth <= $('panel').clientWidth+1,
+        document.querySelector('.timer-form input').offsetWidth > 105,
+        [...document.querySelectorAll('.timer-grid button')].every(b=>b.scrollWidth<=b.clientWidth+1)
+      ]),[true,true,true])
+      await page.click('#close')
+    }
+  }
+  console.log('Sleep timer fits small and landscape windows in both languages')
   await page.setViewportSize({width:320,height:360})
   await page.click('#settings')
   await page.locator('#offline').scrollIntoViewIfNeeded()
@@ -55,10 +69,10 @@ try {
   await page.click('#add')
   const file = page.locator('#file')
   const playlist = '#EXTM3U\n#EXTINF:-1,Wrong\nftp://invalid.test/bad\nhttps://example.org/one\n' +
-    '#EXTINF:-1,Radio\nhttps://example.org/two\n'.repeat(1001)
+    '#extinf:-1 group-title="Jazz, Blues",Radio, FM\rhttps://example.org/two\r'.repeat(1001)
   await file.setInputFiles({name:'radio.m3u',mimeType:'audio/x-mpegurl',buffer:Buffer.from(playlist)})
   await page.waitForFunction(() => view === 'custom',{},{timeout:4500})
-  assert.deepEqual(await page.locator('.info b').allTextContents(),['example.org','Radio'])
+  assert.deepEqual(await page.locator('.info b').allTextContents(),['example.org','Radio, FM'])
   assert.equal(await file.inputValue(),'')
   console.log('Scrollable dialog header, M3U deduplication and station labels OK')
 
@@ -93,6 +107,7 @@ try {
       if (type !== 'play') return
       played.push([c.station.name,c.line])
       await Promise.resolve()
+      rememberListen(c.station,c.line,currentEntry)
       reflect({station:c.station,line:c.line,status:'live'})
     }
     await play(stations[0],1)

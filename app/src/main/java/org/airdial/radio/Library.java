@@ -50,13 +50,27 @@ final class Library {
     }
 
     private void save(String key, List<Station> rows) {
+        SharedPreferences.Editor editor = prefs.edit();
+        write(editor, key, rows);
+        editor.apply();
+    }
+
+    private void write(SharedPreferences.Editor editor, String key, List<Station> rows) {
         JSONArray out = new JSONArray();
         for (Station item : rows) {
             JSONArray saved = item.json();
             if (key.equals("recent")) saved.put(preferred(item));
             out.put(saved);
         }
-        prefs.edit().putString(key, out.toString()).apply();
+        editor.putString(key, out.toString());
+    }
+
+    private void saveCustomChanges() {
+        SharedPreferences.Editor editor = prefs.edit();
+        write(editor, "custom", added);
+        write(editor, "favorites", stars);
+        write(editor, "recent", recent);
+        editor.apply();
     }
 
     boolean liked(Station item) {
@@ -124,10 +138,43 @@ final class Library {
     void add(List<Station> items) {
         LinkedHashMap<String, Station> unique = new LinkedHashMap<>();
         for (Station item : items) unique.put(item.id(), item);
+        for (Station row : added) {
+            Station incoming = unique.get(row.id());
+            if (incoming != null && incoming.sources.length() == 1 && row.sources.length() > 1)
+                unique.put(row.id(), new Station(incoming.name, "", row.area, row.genre, row.sources));
+        }
+        replaceReferences(unique);
         for (Station item : added) if (!unique.containsKey(item.id())) unique.put(item.id(), item);
         added.clear();
         added.addAll(unique.values());
-        save("custom", added);
+        saveCustomChanges();
+    }
+
+    // A renamed stream keeps its place in every list. A changed URL also changes its ID.
+    boolean edit(Station old, Station next) {
+        if (!old.code.isEmpty() || !next.code.isEmpty()) return false;
+        int index = -1;
+        for (int i = 0; i < added.size(); i++) {
+            Station row = added.get(i);
+            if (row.id().equals(old.id()) && row.name.equals(old.name)) index = i;
+            else if (row.id().equals(next.id())) return false;
+        }
+        if (index < 0) return false;
+        added.set(index, next);
+        replaceReferences(Collections.singletonMap(old.id(), next));
+        saveCustomChanges();
+        return true;
+    }
+
+    private void replaceReferences(Map<String, Station> changes) {
+        stars.replaceAll(row -> changes.getOrDefault(row.id(), row));
+        recent.replaceAll(row -> {
+            Station next = changes.get(row.id());
+            if (next == null) return row;
+            String url = lastStreams.remove(row.id());
+            if (url != null) lastStreams.put(next.id(), next.url(next.lineFor(url)));
+            return next;
+        });
     }
 
     void remove(Station item) {
@@ -135,14 +182,32 @@ final class Library {
         added.removeIf(s -> s.id().equals(item.id()));
         stars.removeIf(s -> s.id().equals(item.id()));
         recent.removeIf(s -> s.id().equals(item.id()));
-        save("custom", added);
-        save("favorites", stars);
-        save("recent", recent);
+        saveCustomChanges();
+    }
+
+    void merge(Backup.Plan plan) {
+        added.addAll(plan.stations);
+        stars.addAll(plan.stars);
+        SharedPreferences.Editor editor = prefs.edit();
+        write(editor, "custom", added);
+        write(editor, "favorites", stars);
+        editor.apply();
     }
 
     static final class PlaylistError extends IOException {
         final int messageId;
         PlaylistError(int messageId) { this.messageId = messageId; }
+    }
+
+    // Commas inside quoted attributes belong to the metadata. Keep commas in the title.
+    private static String playlistTitle(String line) {
+        boolean quoted = false;
+        for (int i = 8; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (ch == '"' && line.charAt(i - 1) != '\\') quoted = !quoted;
+            if (ch == ',' && !quoted) return line.substring(i + 1).trim();
+        }
+        return "";
     }
 
     static List<Station> parse(Reader input) throws IOException {
@@ -154,10 +219,9 @@ final class Library {
             size += line.length() + 1;
             if (size > 1024 * 1024) throw new PlaylistError(R.string.too_large);
             line = line.replace("\ufeff", "").trim();
-            if (line.startsWith("#EXT-X-")) throw new PlaylistError(R.string.segments);
-            if (line.startsWith("#EXTINF:")) {
-                int comma = line.indexOf(',');
-                name = comma < 0 ? "" : line.substring(comma + 1).trim();
+            if (line.regionMatches(true, 0, "#EXT-X-", 0, 7)) throw new PlaylistError(R.string.segments);
+            if (line.regionMatches(true, 0, "#EXTINF:", 0, 8)) {
+                name = playlistTitle(line);
             } else if (!line.isEmpty() && !line.startsWith("#")) {
                 Station station = Station.custom(name, line);
                 if (station != null) rows.put(station.id(), station);

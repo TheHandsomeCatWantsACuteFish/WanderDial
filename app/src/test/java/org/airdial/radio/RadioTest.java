@@ -231,6 +231,50 @@ public class RadioTest {
     }
 
     @Test
+    public void dialSearchKeepsNamesAndFrequencyMetadataInSavedLists() throws Exception {
+        try (Catalog db = new Catalog(app)) {
+            db.open(app);
+            for (String query : Arrays.asList("CNR3", "ＣＮＲ－３", "cnr 3", "CNR–3")) {
+                Station music = db.page("CN", "", "", query, 0).get(0);
+                assertEquals("CNR-3 音乐之声", music.name);
+                assertTrue(music.matches(query));
+            }
+            assertEquals("BBC World Service", db.page("GB", "", "", "bbcworldservice", 0).get(0).name);
+            Station traffic = db.page("CN", "", "", "北京交通广播", 0).get(0);
+            Library saved = new Library(app);
+            saved.like(traffic);
+            saved.played(traffic);
+            Library reopened = new Library(app);
+            reopened.refreshCatalog(db.replacements(reopened.stars));
+            for (String query : Arrays.asList("FM1039", "ＦＭ１０３．９", "103.9 FM", "103.9MHz")) {
+                assertEquals(traffic.id(), db.page("CN", "", "", query, 0).get(0).id());
+                assertTrue(reopened.stars.get(0).matches(query));
+                assertTrue(reopened.recent.get(0).matches(query));
+            }
+            assertEquals(5, traffic.json().length());
+            assertTrue(Station.custom("Radio-FM 103.9", "https://example.org/fm").matches("FM 103.9"));
+            assertFalse(Station.custom("Jazz24", "https://example.org/jazz").matches("FM1039"));
+        }
+    }
+
+    @Test
+    public void shuffleAvoidsCurrentUnlessItIsTheOnlyMatch() throws Exception {
+        try (Catalog db = new Catalog(app)) {
+            db.open(app);
+            Station first = db.page("CN", "", "", "北京交通广播", 0).get(0);
+            assertEquals(first.id(), db.shuffle("CN", "", "", "北京交通广播", first).id());
+            assertNull(db.shuffle("CN", "", "", "no-such-station-116689", first));
+            Station anchor = db.page("CN", "", "", "cnr", 0).get(0);
+            for (int i=0; i<8; i++) {
+                Station next = db.shuffle("CN", "", "", "cnr", anchor);
+                assertNotEquals(anchor.id(), next.id());
+                assertTrue(next.matches("cnr"));
+                anchor = next;
+            }
+        }
+    }
+
+    @Test
     public void snapshotSearchAndPaging() throws Exception {
         try (Catalog catalog = new Catalog(app)) {
             catalog.open(app);
@@ -337,11 +381,66 @@ public class RadioTest {
         assertEquals(2, a.size());
         assertEquals("HLS", a.get(0).format(0));
         assertEquals("晨间", a.get(0).name);
+        List<Station> quoted = Library.parse(new StringReader(
+                "#extinf:-1 group-title=\"Jazz, Blues\",Radio, FM\rhttps://example.org/two\r"));
+        assertEquals("Radio, FM", quoted.get(0).name);
+        assertThrows(Library.PlaylistError.class,
+                () -> Library.parse(new StringReader("#ext-x-version:3\nhttps://example.org/a.ts")));
         assertNull(Station.custom("", "https://user:pw@example.org/r"));
         assertNull(Station.custom("", "content://radio/file"));
         assertThrows(
                 IOException.class,
                 () -> Library.parse(new StringReader("#EXTM3U\n#EXT-X-VERSION:3\n")));
+    }
+
+    @Test
+    public void portableBackupMergesUsingTheLocalCatalogAndKeepsHistoryPrivate() throws Exception {
+        Library lib = new Library(app);
+        Station existing = Station.custom("Local label", "https://example.org/fm");
+        lib.add(Collections.singletonList(existing));
+        lib.played(Station.custom("Private", "https://example.org/private"));
+        try (InputStream fixture = getClass().getResourceAsStream("/backup-v1.json");
+             Catalog db = new Catalog(app)) {
+            db.open(app);
+            Backup backup = Backup.read(fixture);
+            assertEquals("HLS", backup.custom.get(0).format(1));
+            Map<String,Station> refs = db.replacements(backup.favorites);
+            Backup.Plan plan = backup.plan(lib, refs);
+            assertEquals(3, plan.stars.size());
+            assertEquals(1, plan.stations.size());
+            assertEquals(1, plan.duplicate);
+            assertEquals(1, plan.missing);
+            assertEquals("北京交通广播", plan.stars.get(0).name);
+            assertTrue(plan.stars.get(0).sources.length() > 0);
+            assertEquals("Local label", plan.stars.get(1).name);
+            assertTrue(new Library(app).stars.isEmpty());
+            lib.merge(plan);
+            Library reopened = new Library(app);
+            assertTrue(backup.plan(reopened, refs).empty());
+            assertEquals("Private", reopened.recent.get(0).name);
+            byte[] output = Backup.encode(reopened.added, reopened.stars);
+            String text = new String(output, java.nio.charset.StandardCharsets.UTF_8);
+            assertFalse(text.contains("private"));
+            assertFalse(text.contains("sources"));
+            Backup again = Backup.read(new ByteArrayInputStream(output));
+            assertEquals(2, again.custom.size());
+            assertEquals(3, again.favorites.size());
+            assertTrue(again.plan(reopened, refs).empty());
+        }
+    }
+
+    @Test
+    public void portableBackupRejectsUnknownInvalidAndOversizedData() {
+        String base = "{\"format\":\"WanderDial\",\"version\":1,\"custom\":[{\"name\":\"FM\","
+                + "\"urls\":[\"https://example.org/a\"]}],\"favorites\":[{\"custom\":0}]}";
+        for (String json : Arrays.asList(base.replace("WanderDial", "Other"),
+                base.replace(":1,", ":2,"),base.replace(":0}", ":9}"),
+                base.replace("https:", "file:"),base.replace("example.org","user:pwd@example.org"),
+                base + " trailing", "{}")) {
+            assertThrows(org.json.JSONException.class, () -> Backup.read(new ByteArrayInputStream(
+                    json.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+        }
+        assertThrows(IOException.class, () -> Backup.read(new ByteArrayInputStream(new byte[Backup.MAX_BYTES + 1])));
     }
 
     @Test
@@ -361,6 +460,81 @@ public class RadioTest {
         assertFalse(deleted.liked(a));
         assertTrue(deleted.added.isEmpty());
         assertTrue(deleted.recent.isEmpty());
+    }
+
+    @Test
+    public void editCustomMigratesReferencesWithoutMergingOtherStations() throws Exception {
+        Station first = Station.custom("First", "https://example.org/one");
+        first.sources.put(Station.custom("Backup", "https://example.org/alt").sources.get(0));
+        Station other = Station.custom("Other", "https://example.org/two");
+        Station listed = new Station("Catalog", "GB", "", "音乐", first.sources);
+        Station renamed = Station.custom("Imported", first.id());
+        Station moved = Station.custom("Updated", "https://example.org/three");
+        Library lib = new Library(app);
+        lib.add(Arrays.asList(first, other));
+        lib.like(listed);
+        lib.like(first);
+        lib.played(first, 1);
+        lib.played(other);
+        lib.add(Collections.singletonList(renamed));
+        assertEquals("Imported", new Library(app).stars.get(0).name);
+        assertEquals("Imported", new Library(app).recent.get(1).name);
+        assertEquals(1, new Library(app).preferred(lib.added.get(0)));
+        assertFalse(lib.edit(first, moved));
+        assertFalse(lib.edit(listed, moved));
+        assertFalse(lib.edit(renamed, other));
+        assertTrue(lib.edit(renamed, moved));
+        Library after = new Library(app);
+        assertEquals(moved.id(), after.added.get(0).id());
+        assertEquals(other.id(), after.added.get(1).id());
+        assertEquals(moved.id(), after.recent.get(1).id());
+        assertEquals(other.id(), after.recent.get(0).id());
+        assertFalse(after.liked(first));
+        assertTrue(after.liked(moved));
+        assertTrue(after.liked(listed));
+    }
+
+    @Test
+    public void customEditDialogKeepsAudioOnRenameAndStopsOnAddressChange() {
+        Station first = Station.custom("First", "http://127.0.0.1:1/one");
+        new Library(app).add(Collections.singletonList(first));
+        RadioService service = Robolectric.setupService(RadioService.class);
+        shadowOf(RuntimeEnvironment.getApplication()).setComponentNameAndServiceForBindService(
+                new ComponentName(app, RadioService.class), service.onBind(new Intent(RadioService.LOCAL)));
+        android.os.Bundle state = new android.os.Bundle();
+        state.putInt("tab", 3);
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup(state)) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+            View root = controller.get().findViewById(android.R.id.content);
+            frame(root, 960, 1920);
+            ListView list = stationList(root);
+            service.tune(first, 0);
+            service.timer(15);
+            long until = service.deadline;
+            assertTrue(list.getOnItemLongClickListener().onItemLongClick(list, list.getChildAt(0), 0, 0));
+            var menu = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            shadowOf(menu).clickOnItem(2);
+            var form = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            EditText name = findTimerInput(form.getWindow().getDecorView());
+            assertEquals("First", name.getText().toString());
+            name.setText("Renamed");
+            form.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+            assertEquals("Renamed", new Library(app).added.get(0).name);
+            assertEquals("Renamed", service.station.name);
+            assertTrue(service.active());
+            assertEquals(until, service.deadline);
+            Station moved = Station.custom("Moved", "http://127.0.0.1:1/two");
+            service.editCustom(first, moved);
+            assertFalse(service.active());
+            assertEquals(moved.id(), service.station.id());
+            assertEquals(0, service.deadline);
+            assertTrue(new Library(app).recent.isEmpty());
+            service.forget();
+            assertNull(service.station);
+            assertEquals(0, service.deadline);
+        } finally {
+            service.onDestroy();
+        }
     }
 
     @Test
@@ -441,6 +615,106 @@ public class RadioTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
+    public void interruptedPlaybackWaitsForNetworkAndHonorsStopAndSleep() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 16, java.net.InetAddress.getByName("127.0.0.1"))) {
+            String base = "http://127.0.0.1:" + server.getLocalPort();
+            Station station = Station.custom("Local", base + "/one.mp3");
+            station.sources.put(Station.custom("Backup", base + "/two.mp3").sources.get(0));
+            RadioService service = Robolectric.setupService(RadioService.class);
+            var manager = service.getSystemService(android.net.ConnectivityManager.class);
+            var connected = manager.getActiveNetworkInfo();
+            var clock = shadowOf(Looper.getMainLooper());
+            try {
+                for (String action : Arrays.asList("restore", "stop", "timer", "timeout")) {
+                    service.tune(station, 0);
+                    // The loopback socket never returns data. Simulate the successful audio
+                    // sample that distinguishes an interrupted stream from a cold start.
+                    org.robolectric.util.ReflectionHelpers.setField(service, "recorded", true);
+                    shadowOf(manager).setActiveNetworkInfo(null);
+                    clock.idleFor(Duration.ofMillis(RadioService.STALL_MS));
+                    assertEquals(action, R.string.waiting_network, service.status());
+                    assertEquals(0, service.source);
+                    if (action.equals("stop")) service.onGetSession(null).getPlayer().pause();
+                    if (action.equals("timer")) {
+                        service.timer(7);
+                        org.robolectric.util.ReflectionHelpers.setField(service, "deadline",
+                                android.os.SystemClock.elapsedRealtime() - 1);
+                    }
+                    if (action.equals("timeout")) clock.idleFor(Duration.ofMillis(RadioService.OFFLINE_MS));
+                    shadowOf(manager).setActiveNetworkInfo(connected);
+                    clock.idleFor(Duration.ofMillis(1001));
+                    assertEquals(action, action.equals("restore"), service.active());
+                    assertEquals(0, service.source);
+                    assertEquals(action, action.equals("timeout"), service.failurePending);
+                    if (action.equals("timeout")) assertEquals(Integer.valueOf(R.string.network_timeout), service.error);
+                    assertEquals(0, service.deadline);
+                    if (service.active()) {
+                        assertEquals(R.string.connecting, service.status());
+                        clock.idleFor(Duration.ofMillis(RadioService.STALL_MS));
+                        assertEquals(1, service.source);
+                    }
+                    service.pause();
+                }
+            } finally {
+                shadowOf(manager).setActiveNetworkInfo(connected);
+                service.onDestroy();
+            }
+        }
+    }
+
+    @Test
+    public void customSleepTimerValidatesAndExtendsTheOriginalDeadline() {
+        RadioService service = Robolectric.setupService(RadioService.class);
+        shadowOf(RuntimeEnvironment.getApplication()).setComponentNameAndServiceForBindService(
+                new ComponentName(app, RadioService.class), service.onBind(new Intent(RadioService.LOCAL)));
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            var clock = shadowOf(Looper.getMainLooper());
+            clock.idleFor(Duration.ofMillis(100));
+            MainActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            button(root, activity.getString(R.string.sleep)).performClick();
+            var menu = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            shadowOf(menu).clickOnItem(6);
+            var dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            EditText input = findTimerInput(dialog.getWindow().getDecorView());
+            assertNotNull(input);
+            for (String invalid : Arrays.asList("", "0", "241", "987654321987")) {
+                input.setText(invalid);
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                assertTrue(dialog.isShowing());
+                assertEquals(0, service.deadline);
+            }
+            input.setText("7");
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            long end = service.deadline;
+            assertEquals(android.os.SystemClock.elapsedRealtime() + 420000, end);
+            clock.idleFor(Duration.ofSeconds(3));
+            button(root, activity.getString(R.string.remaining,7)).performClick();
+            shadowOf(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(7);
+            assertEquals(end + 900000, service.deadline);
+            service.timer(240);
+            assertFalse(service.extendTimer());
+            service.timer(0);
+            assertFalse(service.extendTimer());
+            assertEquals(0, service.deadline);
+        } finally {
+            service.onDestroy();
+        }
+    }
+
+    private static EditText findTimerInput(View root) {
+        if (root instanceof EditText input) return input;
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                EditText field = findTimerInput(group.getChildAt(i));
+                if (field != null) return field;
+            }
+        }
+        return null;
+    }
+
+    @Test
     public void stalledStreamSwitchesAfterFiveSecondsAndHonorsManualSelection() throws Exception {
         // Accept TCP connections without responding, so no HTTP error can trigger an early retry.
         try (ServerSocket server = new ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))) {
@@ -513,6 +787,118 @@ public class RadioTest {
             } finally {
                 service.onDestroy();
             }
+        }
+    }
+
+    @Test
+    public void mediaKeysUseTheBackgroundListAndKeepSleepTime() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 15, java.net.InetAddress.getByName("127.0.0.1"))) {
+            String base = "http://127.0.0.1:" + server.getLocalPort();
+            Station a = Station.custom("A", base + "/a"), b = Station.custom("B", base + "/b");
+            b.sources.put(Station.custom("B2", base + "/backup").sources.get(0));
+            RadioService service = Robolectric.setupService(RadioService.class);
+            try {
+                service.library = new Library(app);
+                service.library.played(b, 1);
+                service.tune(a,0);
+                service.timer(7);
+                long deadline = service.deadline;
+                var controls = service.onGetSession(null).getPlayer();
+                assertTrue(controls.isCommandAvailable(androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT));
+                assertTrue(controls.isCommandAvailable(androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS));
+                List<Station> queue = new ArrayList<>(Arrays.asList(a,b));
+                service.backgroundQueue(queue,"","","","");
+                queue.clear();
+                controls.seekToNext();
+                assertEquals(b.id(), service.station.id());
+                assertEquals(1,service.source);
+                assertEquals("B",controls.getCurrentMediaItem().mediaMetadata.title.toString());
+                controls.seekToNextMediaItem();
+                assertEquals(a.id(),service.station.id());
+                controls.seekToPrevious();
+                assertEquals(b.id(),service.station.id());
+                controls.seekToPreviousMediaItem();
+                assertEquals(a.id(),service.station.id());
+                assertEquals(deadline, service.deadline);
+                controls.pause();
+                controls.seekToNext();
+                assertFalse(service.active());
+                assertEquals(a.id(), service.station.id());
+                assertEquals(deadline, service.deadline);
+                controls.play();
+                assertTrue(service.active());
+                controls.stop();
+                assertEquals(0, service.deadline);
+                assertFalse(service.active());
+                service.tune(a,0);
+                service.deadline = android.os.SystemClock.elapsedRealtime();
+                controls.seekToNext();
+                assertEquals(a.id(),service.station.id());
+                assertFalse(service.active());
+            } finally { service.onDestroy(); }
+        }
+    }
+
+    @Test
+    public void mediaControllerCanSkipAcrossTheSingleItemTimeline() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))) {
+            String base = "http://127.0.0.1:" + server.getLocalPort();
+            Station a = Station.custom("A",base+"/a"), b = Station.custom("B",base+"/b");
+            RadioService service = Robolectric.setupService(RadioService.class);
+            try {
+                service.tune(a,0);
+                service.backgroundQueue(Arrays.asList(a,b),"","","","");
+                var clock = shadowOf(Looper.getMainLooper());
+                var pending = new androidx.media3.session.MediaController.Builder(
+                        app,service.onGetSession(null).getToken()).buildAsync();
+                clock.idle();
+                var controller = pending.get(3,java.util.concurrent.TimeUnit.SECONDS);
+                try {
+                    assertTrue(controller.isCommandAvailable(androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT));
+                    controller.seekToNext();
+                    clock.idle();
+                    assertEquals(b.id(),service.station.id());
+                    assertTrue(controller.isCommandAvailable(androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS));
+                    controller.seekToPrevious();
+                    clock.idle();
+                    assertEquals(a.id(),service.station.id());
+                } finally { controller.release(); }
+            } finally { service.onDestroy(); }
+        }
+    }
+
+    @Test
+    public void systemSkipUsesActivityWhileBoundAndItsVisibleQueueAfterStop() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))) {
+            String base = "http://127.0.0.1:" + server.getLocalPort();
+            Station a = Station.custom("First",base+"/a"), b = Station.custom("Second",base+"/b");
+            new Library(app).add(Arrays.asList(a,b));
+            RadioService service = Robolectric.setupService(RadioService.class);
+            shadowOf(RuntimeEnvironment.getApplication()).setComponentNameAndServiceForBindService(
+                    new ComponentName(app, RadioService.class),service.onBind(new Intent(RadioService.LOCAL)));
+            android.os.Bundle state = new android.os.Bundle();
+            state.putInt("tab",3);
+            try (var activity = Robolectric.buildActivity(MainActivity.class).setup(state)) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+                service.tune(a,0);
+                var controls = service.onGetSession(null).getPlayer();
+                assertNotNull(service.foregroundStep);
+                controls.seekToNext();
+                assertEquals(b.id(), service.station.id());
+                activity.pause().stop();
+                assertNull(service.foregroundStep);
+                controls.seekToNext();
+                assertEquals(a.id(), service.station.id());
+                service.backgroundQueue(null, "CN", "", "音乐", "CNR3");
+                controls.seekToPrevious();
+                controls.pause();
+                var io = (java.util.concurrent.ExecutorService)
+                        org.robolectric.util.ReflectionHelpers.getField(service,"navigation");
+                io.submit(()->{}).get(10,java.util.concurrent.TimeUnit.SECONDS);
+                shadowOf(Looper.getMainLooper()).idle();
+                assertFalse(service.active());
+                assertEquals(a.id(), service.station.id());
+            } finally { service.onDestroy(); }
         }
     }
 
@@ -641,6 +1027,48 @@ public class RadioTest {
             }
         }
         return null;
+    }
+
+    @Test
+    public void tabReturnAndLeavingSearchKeepTheVisibleFavorite() {
+        Library saved = new Library(app);
+        for (int i=0; i<45; i++)
+            saved.like(Station.custom("Local " + i, "https://example.org/" + i));
+        android.os.Bundle state = new android.os.Bundle();
+        state.putInt("tab", 1);
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup(state)) {
+            MainActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            ListView list = stationList(root);
+            frame(root, 1179, 2556);
+            list.setSelectionFromTop(19, -11);
+            frame(root, 1179, 2556);
+            button(root,activity.getString(R.string.recent)).performClick();
+            frame(root, 1179, 2556);
+            button(root,activity.getString(R.string.favorites)).performClick();
+            frame(root, 1179, 2556);
+            assertEquals(19,list.getFirstVisiblePosition());
+            assertEquals(-11,list.getChildAt(0).getTop());
+            button(root,activity.getString(R.string.search)).performClick();
+            frame(root, 1179, 2556);
+            EditText field = findTimerInput(root);
+            field.setText("local37");
+            // Tap Next before the delayed search has fired.
+            button(root,activity.getString(R.string.next)).performClick();
+            Station selected = org.robolectric.util.ReflectionHelpers.getField(activity,"selected");
+            assertEquals("Local 37",selected.name);
+            field.setText("no-station-1217");
+            field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+            frame(root, 1179, 2556);
+            assertEquals(0,list.getCount());
+            assertTrue(list.getEmptyView().performClick());
+            assertEquals("",field.getText().toString());
+            assertEquals(45,list.getCount());
+            button(root,activity.getString(R.string.exit_search)).performClick();
+            frame(root, 1179, 2556);
+            assertEquals(19,list.getFirstVisiblePosition());
+            assertEquals(-11,list.getChildAt(0).getTop());
+        }
     }
 
     @Test

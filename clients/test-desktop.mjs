@@ -30,6 +30,10 @@ try {
   await page.addInitScript(() => {
     window.chrome ??= {}
     window.chrome.webview = {}
+    window.mediaKeys = {}
+    Object.defineProperty(navigator,'mediaSession',{value:{
+      setActionHandler(key,handler) { window.mediaKeys[key] = handler }
+    }})
     window.online = false
     Object.defineProperty(navigator,'onLine',{get:()=>window.online})
     window.Audio = class {
@@ -114,4 +118,26 @@ try {
   }),[1,2,false])
   assert.deepEqual(errors,[])
   console.log('Desktop scroll anchoring, language switch and offline-to-online update passed')
+  assert.deepEqual(await page.evaluate(async () => {
+    insert(['Talk 1','Jazz','Talk 2'].map((name,i)=>custom(name,'https://example.org/'+i)))
+    await play(results[0])
+    await dispatch('sleep',{minutes:7})
+    const deadline = state.until
+    $('search').value = 'Talk'
+    $('search').dispatchEvent(new Event('input'))
+    await mediaKeys.nexttrack()
+    const next = state.station.name
+    mediaKeys.pause()
+    await mediaKeys.nexttrack()
+    const paused = [state.status,state.station.name]
+    await $('play').onclick()
+    const resumed = [state.status,state.station.name,state.until === deadline && deadline > Date.now()]
+    await mediaKeys.previoustrack()
+    const previous = state.station.name
+    mediaKeys.stop()
+    mediaKeys.play()
+    return [next,paused,resumed,previous,state.status,state.until]
+  }),['Talk 2',['paused','Talk 2'],['live','Talk 2',true],'Talk 1','idle',0])
+  assert.deepEqual(errors,[])
+  console.log('Desktop media keys apply the latest search and resume from the UI without resetting sleep')
 } finally { await browser.close() }
